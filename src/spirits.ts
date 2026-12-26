@@ -1,100 +1,58 @@
 import * as T from 'three'
-import {
-  V,
-  PI,
-  TAU,
-  bake,
-  clamp,
-  group,
-  hoop,
-  lit,
-  orb,
-  curve,
-  plume,
-  gold,
-  contact,
-  smooth,
-  color,
-  shadows,
-} from './art'
+import { V, PI, TAU, clamp, group, contactBatch, smooth } from './art'
 import { xOf, zOf, type Side } from './rules.ts'
+import { model, part } from './models'
 const { sin, cos } = Math
-const charcoal = color('#21263b', 62),
-  pearl = color('#fff3d9', 64)
 export const accent = ['', '#50ffec', '#ff7259']
-export function spiritRig(side: Side) {
-  const dark = side === 1
-  const paint = dark ? charcoal : pearl
-  const glow = lit(dark ? '#78ffee' : '#ff816e')
-  const iris = dark ? lit('#83fffa') : color('#451d2a')
+const starColors = [new T.Color('#ffc75c'), new T.Color('#62ffe7'), new T.Color('#ff7151')]
+
+function spiritShell(side: Side, fine: boolean) {
+  const id = side === 1 ? 'ink' : 'snow'
+  const name = side === 1 ? 'Motuan' : 'Tuanxue'
+  const shell = model(id, (fine ? 'Fine_' : '') + name)
+  if (fine) shell.traverse((o) => (o.name = o.name.replace(/^Fine_/, '')))
+  return shell
+}
+
+export function spiritRig(side: Side, fine = false) {
   const root = new T.Group()
   const torso = group(root)
-  const face = group(torso)
-  const ears = [],
-    arms = [],
-    eyes = [],
-    brows = [],
-    feet = []
-  const head = group(torso)
-  orb(head, paint, 0, 0.396, 0, 0.429, 0.345, 0.421)
-  const band = hoop(head, dark ? gold : '#ce5950', 0, 0.19, 0, 0.345, 0.023)
-  band.scale.z = 0.95
-  orb(head, gold, 0, 0.175, 0.344, 0.057, 0.061, 0.052, 0)
-  for (const s of [-1, 1]) {
-    const ear = group(torso, 0.228 * s, 0.62, -0.04)
-    ears.push(ear)
-    if (dark) {
-      plume(
-        ear,
-        charcoal,
-        [new V(-s * 0.043, -0.12, 0), new V(s * 0.015, 0, 0), new V(s * 0.097, 0.192, 0.007)],
-        [0.129, 0.143, 0.009],
-        0.77,
-        10,
-      )
-      plume(
-        ear,
-        glow,
-        [new V(0.025 * s, 0.022, 0.103), new V(s * 0.044, 0.066, 0.077), new V(s * 0.085, 0.145, 0.04)],
-        [0.046, 0.041, 0.003],
-        0.64,
-        8,
-      )
-    } else {
-      orb(ear, pearl, 0, 0.091, 0, 0.085, 0.208, 0.085, 0)
-      orb(ear, '#ffaaa1', 0, 0.116, 0.054, 0.049, 0.146, 0.036, 0)
+  const pebble = new T.Mesh(
+    new T.SphereGeometry(1, 14, 9),
+    new T.MeshStandardMaterial({ color: side === 1 ? '#272136' : '#ffefd7', roughness: 0.32 }),
+  )
+  pebble.castShadow = true
+  root.add(pebble)
+  const shell = spiritShell(side, fine)
+  torso.add(shell)
+  shell.scale.setScalar(0.396)
+  const pair = (name: string) => ['L', 'R'].map((s) => part(shell, name + s))
+  const feet = pair('Foot')
+  for (const foot of feet) root.attach(foot)
+  const arms = pair('Arm')
+  for (const arm of arms) arm.rotation.order = 'YXZ'
+  const star = new T.MeshBasicMaterial()
+  shell.traverse((m) => {
+    if (!(m instanceof T.Mesh)) return
+    m.castShadow = m.name === 'Stone' || m.name.startsWith('Ear_shell') || m.name.startsWith('Fist')
+    if (m.name.startsWith('Star')) {
+      m.material = star
+      m.userData.star = Number(m.name.slice(-1))
     }
-    bake(ear)
-    const foot = group(root, s * 0.177, 0.088, 0.117)
-    feet.push(foot)
-    orb(foot, paint, 0, 0, 0, 0.117, 0.082, 0.143, 0)
-    const arm = group(torso, s * 0.349, 0.348, 0.046)
-    arms.push(arm)
-    orb(arm, paint, 0.034 * s, -0.043, 0.011, 0.106, 0.13, 0.129, 0)
-    orb(arm, dark ? '#475067' : '#ffd1bc', 0.041 * s, -0.064, 0.119, 0.063, 0.064, 0.023, 0)
-    bake(arm)
-    const eye = group(face, s * 0.147, 0.444, 0.385)
-    eyes.push(eye)
-    eye.rotation.y = 0.31 * s
-    orb(eye, iris, 0, 0, 0, 0.046, 0.075, 0.026, 0)
-    orb(eye, lit('#ffffff'), -0.009, 0.025, 0.021, 0.017, 0.023, 0.008, 0)
-    bake(eye, false)
-    const brow = group(face, s * 0.146, 0.535, 0.35)
-    brows.push(brow)
-    orb(brow, dark ? '#91cedb' : '#a76a45', 0, 0, 0.01, 0.056, 0.014, 0.013, 0).rotation.y = s * 0.33
-    orb(face, dark ? '#bc8186' : '#ff9692', s * 0.221, 0.351, 0.36, 0.064, 0.027, 0.014, 0).rotation.y =
-      s * 0.47
+  })
+  return {
+    root,
+    torso,
+    ears: pair('Ear'),
+    arms,
+    eyes: pair('Eye'),
+    brows: pair('Brow'),
+    feet,
+    pebble,
+    mouth: part(shell, 'Mouth'),
+    laugh: pair('Laugh'),
+    joy: part(shell, 'Joy'),
   }
-  face.position.y = -0.004
-  const mouth = group(face, 0, 0.362, 0.422)
-  curve(mouth, iris, [new V(-0.052, 0.012, 0), new V(0, -0.014, 0), new V(0.052, 0.012, 0)], 0.012, 5)
-  // Tiny crest visible from above.
-  orb(head, glow, 0, 0.635, 0.29, 0.046, 0.072, 0.018, 0).rotation.x = -0.84
-  orb(head, glow, 0, 0.743, -0.042, 0.046, 0.014, 0.08, 0)
-  orb(head, paint, 0, 0.29, -0.392, 0.103, 0.11, 0.112, 0)
-  bake(head, false)
-  shadows(root)
-  return { root, torso, face, ears, arms, eyes, brows, feet, mouth }
 }
 type Rig = ReturnType<typeof spiritRig>
 export type Stone = {
@@ -105,54 +63,81 @@ export type Stone = {
   seed: number
   strength: number
   linked: number[]
+  lineAngle: number
+  partners: [number, number]
+  yaw: number
+  reach: number
+  shown: boolean
   whacked: number
   wave: number
   inFlight: boolean
   landed: boolean
+  origin?: T.Vector3
   point: T.Vector3
-  shade: T.Mesh
 }
 // Every spirit has its own pose. Batch each repeated part across all stones of a side.
 class Crowd {
   group: T.Group
   parts: T.InstancedMesh[] = []
   template: Rig
+  levels = new Map<T.InstancedMesh, [T.BufferGeometry, T.BufferGeometry]>()
+  detailed = false
   constructor(parent: T.Object3D, side: Side) {
     this.group = group(parent)
     this.template = spiritRig(side)
-    const buckets = new Map<string, T.InstancedMesh>()
+    const fine = spiritShell(side, true)
+    // Symmetric limbs, the two eyes and the five star inlays have identical
+    // local meshes on both editions. Only their transforms and glow differ.
+    const buckets = new Map<string, T.Mesh[]>()
     this.template.root.traverse((m) => {
       if (!(m instanceof T.Mesh)) return
-      const key = m.geometry.uuid + '/' + m.material.uuid
-      let batch = buckets.get(key)
-      if (!batch) {
-        batch = new T.InstancedMesh(m.geometry, m.material, 920)
-        batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
-        batch.castShadow = m.castShadow
-        batch.receiveShadow = true
-        batch.frustumCulled = false
-        batch.count = 0
-        this.group.add(batch)
-        buckets.set(key, batch)
+      const pair =
+        /^(Fist|Cuff|Sleeve|Thumb|Cheek|Gem_eye|Reflection|Foot|Smile_eye|Star)(?:_[LR]\d?|[LR]|\d)$/.exec(
+          m.name,
+        )
+      const key = (pair?.[1] ?? m.geometry.uuid) + '/' + m.material.uuid
+      if (!buckets.has(key)) buckets.set(key, [])
+      buckets.get(key)!.push(m)
+      if (m !== this.template.pebble && !this.template.feet.includes(m)) {
+        m.updateMatrix()
+        m.matrixAutoUpdate = false
       }
-      m.userData.slot = this.parts.length
-      this.parts.push(batch)
     })
+    for (const nodes of buckets.values()) {
+      const m = nodes[0]
+      const batch = new T.InstancedMesh(m.geometry, m.material, nodes.length * 113)
+      batch.name = m.name
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      batch.castShadow = m.castShadow
+      batch.receiveShadow = true
+      batch.frustumCulled = false
+      batch.count = 0
+      if (m !== this.template.pebble) {
+        const detail = part(fine, m.name) as T.Mesh
+        this.levels.set(batch, [m.geometry, detail.geometry])
+      }
+      this.group.add(batch)
+      for (const node of nodes) node.userData.slot = this.parts.length
+      this.parts.push(batch)
+    }
   }
   spawn() {
     const t = this.template,
       root = t.root.clone()
-    const lookup = new Map<T.Object3D, T.Group>()
+    const lookup = new Map<T.Object3D, T.Object3D>()
     function pair(a: T.Object3D, b: T.Object3D) {
-      lookup.set(a, b as T.Group)
+      lookup.set(a, b)
       a.children.forEach((ch, i) => pair(ch, b.children[i]))
     }
     pair(t.root, root)
-    const get = (n: T.Object3D) => lookup.get(n)!
+    const get = <O extends T.Object3D>(n: O) => lookup.get(n)! as O
     return {
       root,
       torso: get(t.torso),
-      face: get(t.face),
+      pebble: get(t.pebble),
+      laugh: t.laugh.map(get),
+      joy: get(t.joy),
+
       ears: t.ears.map(get),
       eyes: t.eyes.map(get),
       arms: t.arms.map(get),
@@ -161,37 +146,61 @@ class Crowd {
       mouth: get(t.mouth),
     }
   }
-  begin() {
+  begin(close: boolean) {
+    if (close !== this.detailed) {
+      for (const [batch, levels] of this.levels) batch.geometry = levels[close ? 1 : 0]
+      this.detailed = close
+    }
     for (const m of this.parts) m.count = 0
   }
-  pose(rig: Rig) {
+  pose(rig: Rig, stone: Stone) {
     rig.root.updateMatrixWorld()
-    rig.root.traverse((m) => {
+    rig.root.traverseVisible((m) => {
       if (!(m instanceof T.Mesh)) return
       const batch = this.parts[m.userData.slot]
+      if (m.userData.star !== undefined) {
+        const lit = stone.strength > m.userData.star
+        batch.setColorAt(batch.count, starColors[lit ? stone.side : 0])
+      }
       batch.setMatrixAt(batch.count++, m.matrixWorld)
     })
   }
   end() {
-    for (const m of this.parts) m.instanceMatrix.needsUpdate = true
+    for (const m of this.parts) {
+      m.visible = m.count > 0
+      if (!m.visible) continue
+      m.instanceMatrix.needsUpdate = true
+      if (m.instanceColor) m.instanceColor.needsUpdate = true
+    }
   }
 }
-export const bowls = [new V(), new V(-9.73, -0.28, 4.2), new V(9.57, -0.28, -4.45)]
+export const bowls = [new V(), new V(-9.94, -0.12, 4.2), new V(9.93, -0.12, -4.45)]
 export class Spirits {
   list: Stone[] = []
+  byIndex = new Map<number, Stone>()
+  private frustum = new T.Frustum()
+  private vp = new T.Matrix4()
+  private bounds = new T.Sphere(new V(), 1.15)
+  private u = new V()
+  private delta = new V()
+  private base = new V()
+  private q = new T.Quaternion()
   crowds: Crowd[]
+  shadows = contactBatch(225)
+  shadowMatrix = new T.Matrix4()
   root: T.Group
   constructor(scene: T.Object3D) {
     this.root = group(scene)
+    this.root.add(this.shadows)
     this.crowds = [null!, new Crowd(this.root, 1), new Crowd(this.root, 2)]
   }
   clear() {
-    for (const s of this.list) s.shade.removeFromParent()
+    this.shadows.count = 0
     this.list = []
+    this.byIndex.clear()
   }
   add(i: number, side: Side, animate = false) {
     const rig = this.crowds[side].spawn()
-    const shade = contact(this.root, xOf(i), 0.012, zOf(i), 1.23, 1.06)
     const stone: Stone = {
       i,
       side,
@@ -200,28 +209,41 @@ export class Spirits {
       seed: i * 31.526,
       strength: 0,
       linked: [],
+      lineAngle: 0,
+      partners: [-1, -1],
+      shown: true,
+      yaw: 0,
+      reach: 0,
       whacked: -10,
       wave: -10,
       inFlight: animate,
       landed: !animate,
       point: new V(xOf(i), 0, zOf(i)),
-      shade,
     }
     this.list.push(stone)
+    this.byIndex.set(i, stone)
     return stone
   }
   update(
     t: number,
-    cam: T.Vector3,
+    camera: T.PerspectiveCamera,
     hover: number,
     cue: number,
     win: number[],
     endT: number,
     side: number,
     dt: number,
+    cameraDistance: number,
   ) {
-    this.crowds[1].begin()
-    this.crowds[2].begin()
+    this.shadows.count = 0
+    const cam = camera.position
+    this.frustum.setFromProjectionMatrix(
+      this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    // Full sculpt for tabletop close-ups. A small hysteresis avoids swapping every frame.
+    const close = this.list.length <= 32 && cameraDistance < (this.crowds[1].detailed ? 10.4 : 9.8)
+    this.crowds[1].begin(close)
+    this.crowds[2].begin(close)
     for (const stone of this.list) {
       const { i, rig, seed, strength, linked } = stone
       const { root, torso, arms, eyes, brows, ears, mouth, feet } = rig
@@ -243,7 +265,7 @@ export class Spirits {
         forward -
         Math.atan2(Math.sin(azimuth), Math.cos(azimuth)) * smooth((Math.abs(azimuth) - 0.39) / 1.86)
       const viewAngle = Math.atan2(cam.y, Math.hypot(cam.x - x, cam.z - z))
-      const startled = clamp(1 - (t - stone.whacked) / 1.2)
+      const startled = t < stone.whacked ? 0 : clamp(1 - (t - stone.whacked) / 0.87)
       const joy = t < stone.wave ? 0 : clamp(1 - (t - stone.wave) / 1.2)
       const calm = !side && !isPicked && !startled && !joy && strength < 4 && b > 0.4
       // A sleepy blink, an ear scratch or a proud little marching step.
@@ -260,22 +282,22 @@ export class Spirits {
           ? Math.sqrt(Math.min(...win.map((j) => (xOf(j) - x) ** 2 + (zOf(j) - z) ** 2)))
           : 0
       const hit = side && side !== stone.side ? endT - 2.18 - distance * 0.085 : -1
-      if (hit > 1.33) {
-        stone.shade.visible = false
-        continue
-      }
+      stone.shown = hit <= 1.33
+      if (!stone.shown) continue
       const jump = Math.max(0.46 * march, joy, startled, 0.72 * +isPicked, cheer ? 0.86 : 0)
-      const bounce = Math.max(0, Math.sin((joy > 0 ? t - stone.wave : t) * 9.4))
+      const bounce = Math.max(0, Math.sin((joy > 0 && !winner ? t - stone.wave : t) * 9.4))
       p.set(x, 0, z)
-      let twist = 0,
+      let awake = 1,
+        twist = 0,
         scale = 1
       if (b < 0) {
         const u = clamp(age / flight),
-          pos = stone.side === 1 ? bowls[1] : new V(2.32, 0.73, -7.73)
+          pos = stone.origin ?? bowls[stone.side]
         p.copy(pos).lerp(new V(x, 0, z), u)
-        p.y += Math.sin(PI * u) * 3.75
+        p.y += Math.sin(PI * u) * 2.79
+        awake = smooth((u - 0.49) / 0.42)
         twist = -TAU * (1 - u)
-        scale = 0.58 + 0.42 * smooth(u)
+        scale = 0.655 + 0.345 * smooth(u)
       } else {
         p.y = 0.01 + jump * bounce * 0.29 + charge * (0.64 + 0.12 * sin(t * 5 + winIdx))
         if (b < 0.42) p.y += 0.26 * Math.abs(sin(15 * b)) * Math.exp(-6 * b)
@@ -286,81 +308,123 @@ export class Spirits {
           p.y += Math.sin(PI * u) * (3.3 + sin(seed)) + 0.55 * u
           p.x += sin(PI * u) * ((x - xOf(center)) * 0.51 + sin(seed) * 1.23)
           p.z += sin(PI * u) * ((z - zOf(center)) * 0.57 + cos(seed) * 1.47)
+          awake = 1 - smooth((u - 0.476) / 0.253)
           twist = u * TAU * 1.64
-          scale = 1 - 0.8 * smooth(u)
+          scale = 1 - 0.43 * smooth(u)
         }
       }
-      stone.shade.visible = p.y < 2.5
-      stone.shade.position.set(p.x, 0.012, p.z)
-      stone.shade.scale.setScalar(1.36 / (1 + p.y * 0.68))
+      if (p.y < 2.5) {
+        const w = 1.36 / (1 + Math.max(0, p.y) * 0.68)
+        // Flat stamp, local +Z pointing straight up from the board.
+        this.shadowMatrix.set(w, 0, 0, p.x, 0, 0, 1, 0.012, 0, -w, 0, p.z, 0, 0, 0, 1)
+        this.shadows.setMatrixAt(this.shadows.count++, this.shadowMatrix)
+      }
       root.position.copy(p)
       root.scale.setScalar(scale)
+      rig.pebble.visible = awake < 0.996
+      rig.pebble.position.y = 0.026 + 0.119 * awake
+      rig.pebble.scale.set(0.264, 0.124, 0.263).multiplyScalar(1 - awake)
+      torso.visible = awake > 0.018
+      feet.forEach((foot) => (foot.visible = awake > 0.718))
       const focus = hover >= 0 ? hover : cue
       const peer = linked[0]
       const glance = focus >= 0 && Math.hypot(xOf(focus) - x, zOf(focus) - z) < 3.7 ? focus : peer
       const look =
         glance === undefined ? 0 : Math.sin(Math.atan2(xOf(glance) - x, zOf(glance) - z) - forward)
       root.rotation.order = 'YXZ'
-      const greeting = peer !== undefined && joy > 0 && strength < 4
-      const peerAngle = greeting ? Math.atan2(xOf(peer) - x, zOf(peer) - z) : 0
-      const faceAngle = winner || isPicked ? forward : facing
-      const turn = faceAngle + 0.14 * sin(t * 1.47 + seed) + look * 0.23
-      root.rotation.y =
-        turn + Math.atan2(sin(peerAngle - turn), cos(peerAngle - turn)) * smooth(joy * 2) * +greeting
+      const line = strength >= 3
+      const greet = !line && peer !== undefined && joy > 0
+      const turn = (isPicked ? forward : facing) + 0.12 * sin(t * 1.47 + seed) + look * 0.23
+      const aim = line
+        ? stone.lineAngle + look * 0.05
+        : greet
+          ? Math.atan2(xOf(peer) - x, zOf(peer) - z)
+          : turn
+      const f = dt ? 1 - Math.exp(-dt * 13) : 0
+      if (age === 4 + dt || age <= dt) stone.yaw = aim
+      stone.yaw += Math.atan2(sin(aim - stone.yaw), cos(aim - stone.yaw)) * f
+      stone.reach += ((line && hit <= 0 && startled < 0.13 ? 1 : 0) - stone.reach) * f
+      root.rotation.y = stone.yaw
       root.rotation.x = twist
       torso.rotation.x = -viewAngle * 0.62 + 0.057 * sin(beat) - startled * 0.3 + 0.32 * doze
       // Rotate the face about the belly, keeping the feet over the intersection.
-      torso.position.z = -Math.sin(torso.rotation.x) * 0.365
-      torso.position.y = 0.37 * (1 - Math.cos(torso.rotation.x))
+      torso.position.z = -Math.sin(torso.rotation.x) * 0.316
+      torso.position.y = 0.316 * (1 - Math.cos(torso.rotation.x))
       torso.rotation.z =
         0.048 * cos(beat) + 0.16 * jump * sin(t * 9 + seed) + 0.24 * scratch + 0.087 * doze
       const squash = b >= 0 && b < 0.3 ? Math.cos(b * 24) * 0.35 * Math.exp(-10 * b) : 0
       const breath = sin(beat) * 0.04 + charge * 0.06 + (strength >= 4 ? 0.05 * sin(t * 7) : 0)
-      torso.scale.set(1 + 1.1 * squash - breath * 0.32, 1 + breath - squash, 1 + squash)
+      torso.scale
+        .set(1 + 1.1 * squash - breath * 0.32, 1 + breath - squash, 1 + squash)
+        .multiplyScalar(Math.max(0.01, awake))
+      const shouting = (cheer && winner) || (jump > 0.58 && joy > 0.39 && strength < 4)
+      const laughing = shouting && ((winner ? winIdx : i) % 2 === 1 || sin(t * 6 + seed) > 0.846)
+      rig.joy.visible = shouting
+      mouth.visible = !shouting
       const blink = 1 - 0.96 * Math.pow(Math.max(0, cos(t * 1.97 + seed)), 115)
       for (let j = 0; j < 2; j++) {
         const d = j ? 1 : -1
+        eyes[j].visible = !laughing
+        rig.laugh[j].visible = laughing
         eyes[j].scale.y = (1 - 0.937 * doze) * blink * (1 + 0.4 * startled + 0.17 * +isPicked)
         ears[j].rotation.z =
-          -d * (0.18 + 0.11 * sin(beat + j) + 0.89 * startled + 0.14 * jump * cos(t * 13))
+          -d *
+          ((stone.side === 2 ? 0.29 : 0.045) +
+            0.11 * sin(beat + j) +
+            0.8 * startled +
+            0.14 * jump * cos(t * 13))
         ears[j].rotation.x = 0.13 * sin(beat * 1.6 + j) + 0.37 * startled
         brows[j].rotation.z =
-          d * (strength >= 4 ? 0.62 : strength === 3 ? 0.32 : 0.09) - d * 0.68 * startled
+          d * (strength >= 4 ? 0.28 : strength === 3 ? 0.1 : -0.13) - d * 0.67 * startled
+        const reach = stone.partners[j] >= 0 ? stone.reach : 0
+        arms[j].scale.x = 1
+        const wave = j === 1 ? Math.max(scratch, +isPicked, joy) : 0
+        arms[j].rotation.y = -d * (1 - reach) * (1.25 - 0.69 * wave + 0.1 * cos(beat))
         arms[j].rotation.z =
           d *
-          (0.15 +
-            0.19 * cos(beat) +
-            1.51 * jump +
-            0.19 * sin(j + beat * 3) * jump +
-            (strength >= 2 ? 0.85 : 0))
-        arms[j].position.x = d * (0.35 + (strength >= 2 ? 0.049 : 0))
-        arms[j].position.y = 0.348 + (strength >= 2 ? 0.046 + 0.019 * sin(t * 5) : 0)
-        arms[j].position.z = 0.046
-        if (!greeting && strength >= 2) {
-          arms[j].position.x = d * (0.407 + 0.019 * sin(t * 4))
-          arms[j].position.z = 0.026
-          arms[j].position.y += 0.042 * sin(t * 5)
-        }
-        if (isPicked && j === 1) {
-          arms[j].position.y = 0.51 + 0.079 * cos(t * 17)
-          arms[j].position.z = 0.134
-        }
-        if (greeting) {
-          const reach = smooth(joy * 2)
-          arms[j].position.x -= d * 0.191 * reach
-          arms[j].position.z += 0.39 * reach
-          arms[j].position.y += 0.053 * reach
-        }
-        if (j === 1 && scratch) {
-          arms[j].position.y += scratch * (0.21 + 0.052 * sin(t * 22))
-          arms[j].rotation.z += scratch * 1.7
-          ears[j].rotation.z -= scratch * 0.52
-        }
-        feet[j].position.z = 0.13 + sin(beat * 1.7 + j * PI) * (0.029 + jump * 0.09)
+          ((1 - reach) *
+            (-0.3 + 0.17 * sin(beat) + 1.11 * wave + 0.28 * wave * sin(t * 18) + jump * 0.42) +
+            reach * (0.24 + 0.18 * sin(t * 5)))
+        arms[j].position.set(
+          d * (0.849 + reach * (Math.abs(sin(2 * stone.lineAngle)) > 0.5 ? 0.13 : 0)),
+          0.554 + 0.12 * reach + 0.31 * wave * (1 - reach),
+          0.328 - 0.235 * reach,
+        )
+        ears[j].rotation.z -= wave * 0.36
+        feet[j].position.z = 0.057 + sin(beat * 1.7 + j * PI) * (0.019 + jump * 0.077)
       }
       mouth.scale.y = (startled > 0.25 ? -1 : 1) * (1 + 2.5 * jump)
-      this.crowds[stone.side].pose(rig)
     }
+    const byIndex = this.byIndex
+    const { u, delta, base, q } = this
+    for (const stone of this.list) {
+      if (!stone.shown) continue
+      const { rig, reach, partners, point } = stone
+      this.bounds.center.copy(point)
+      this.bounds.center.y += 0.4
+      if (!this.frustum.intersectsSphere(this.bounds)) continue
+      // Both characters solve toward a common world point after jumping. On a
+      // diagonal the normal arm length is retained, with a short luminous gap.
+      if (reach > 0.01 && rig.torso.visible) {
+        for (const j of [0, 1]) {
+          const peer = byIndex.get(partners[j])
+          if (!peer || !peer.shown) continue
+          const arm = rig.arms[j]
+          delta.subVectors(peer.point, point)
+          const gap = Math.hypot(delta.x, delta.z)
+          if (gap > 1.48) continue
+          u.copy(point).lerp(peer.point, gap > 1.2 ? 0.384 : 0.5)
+          u.y += 0.311
+          arm.parent!.worldToLocal(u).sub(arm.position)
+          const scale = clamp(u.length() / 0.453, 0.878, 1.492)
+          q.setFromUnitVectors(base.set(j ? 1 : -1, 0, 0), u.normalize())
+          arm.quaternion.slerp(q, reach)
+          arm.scale.x = 1 + (scale - 1) * reach
+        }
+      }
+      this.crowds[stone.side].pose(rig, stone)
+    }
+    this.shadows.instanceMatrix.needsUpdate = true
     this.crowds[1].end()
     this.crowds[2].end()
   }

@@ -158,8 +158,24 @@ dialog {
   border: 1px solid var(--edge);
   background: linear-gradient(130deg, #174240f5, #0c2a2bed);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(16px);
   color: var(--ivory);
+}
+#fps {
+  position: fixed;
+  right: var(--pad);
+  top: calc(max(env(safe-area-inset-top), var(--pad)) + 65px);
+  padding: 5px 10px;
+  color: #fff1be;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+  background: #0c292bda;
+  pointer-events: none;
+  border-radius: 14px;
+}
+#fps:empty,
+.clean #fps {
+  display: none;
 }
 .bar {
   border-radius: 34px;
@@ -316,6 +332,56 @@ small {
   color: var(--gold);
   margin: 0 9px;
 }
+#caption,
+#guide.speaking span {
+  display: none;
+}
+#guide.speaking {
+  display: block;
+  width: max-content;
+  max-width: min(375px, calc(100vw - 36px));
+  white-space: normal;
+  padding: 9px 17px;
+  background: #fff9e9f5;
+  color: #523524;
+  border: 1px solid #eac789;
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  text-shadow: none;
+}
+#guide.speaking #caption {
+  display: block;
+  font-style: normal;
+}
+#caption:before {
+  content: '阿绯';
+  color: #aa4a21;
+  font-weight: bold;
+  margin-right: 0.64em;
+}
+@media (max-width: 1040px) {
+  #guide.speaking {
+    bottom: max(71px, calc(env(safe-area-inset-bottom) + 58px));
+  }
+}
+@media (max-width: 455px) {
+  #fps {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  #turn small {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 350px) {
+  #turn {
+    max-width: calc(100vw - 94px);
+  }
+  .coin {
+    flex: none;
+  }
+}
 #notice {
   top: 17%;
   background: #173737db;
@@ -323,6 +389,8 @@ small {
   padding: 10px 18px;
 }
 #cameraMenu {
+  max-height: calc(100dvh - 125px);
+  overflow-y: auto;
   position: fixed;
   left: var(--pad);
   bottom: calc(var(--pad) + 65px);
@@ -435,8 +503,24 @@ dd {
   width: 27px;
   height: 27px;
   color: var(--gold);
+  flex-shrink: 0;
+}
+.choice:disabled {
+  opacity: 0.74;
+  border-style: dashed;
+  cursor: default;
+}
+#deepseekNote {
+  line-height: 1.45;
+}
+@media (max-width: 380px) {
+  .line b {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
 }
 .choice small {
+  white-space: normal;
   margin-top: 3px;
   letter-spacing: 0.02em;
   font-size: 13px;
@@ -697,4 +781,289 @@ dd {
 #loading span {
   font-size: 13px;
   letter-spacing: 0.22em;
+}
+
+/* Model turntable. The game stays mounted underneath. */
+.studying > :not(#stage, #collection, #loading) {
+  display: none !important;
+}
+#visit {
+  color: #ffdc91;
+  border-radius: 12px;
+  background: #f1c27613;
+}
+#collection {
+  --side: clamp(234px, 23vw, 314px);
+  --pine: #184440;
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  color: var(--pine);
+  box-shadow: inset 0 0 130px #8b4f1719;
+}
+#collection :is(button, select, nav) {
+  pointer-events: auto;
+}
+#collection button {
+  font-size: 14px;
+  font-weight: 550;
+  transition: transform 0.15s;
+}
+#collection button:hover {
+  background: #17414314;
+}
+#collection :focus-visible {
+  outline: 2px solid #a36536;
+}
+#studioPad {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  position: absolute;
+  inset: 65px 0 157px var(--side);
+}
+#studioPad:active {
+  cursor: grabbing;
+}
+.studioTitle,
+#backToGame {
+  position: absolute;
+  top: max(env(safe-area-inset-top), var(--pad));
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.studioTitle {
+  left: var(--pad);
+}
+.studioTitle h2 {
+  letter-spacing: 0.08em;
+  font-size: clamp(22px, 2vw, 32px);
+}
+.studioTitle span {
+  font:
+    bold 16px/1.02 STSong,
+    serif;
+  letter-spacing: 2px;
+  writing-mode: vertical-rl;
+  padding: 6px 4px;
+  color: #ffe6bb;
+  background: #aa432b;
+  border-radius: 5px;
+  outline: 1px solid #af523e;
+  outline-offset: 2px;
+}
+#collection #backToGame {
+  right: var(--pad);
+  background: var(--pine);
+  color: #fff2ca;
+  box-shadow: var(--shadow);
+  padding: 0 18px;
+}
+#catalogue {
+  position: absolute;
+  top: calc(var(--pad) + 63px);
+  bottom: var(--pad);
+  left: var(--pad);
+  width: var(--side);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 6px 16px 10px 0;
+  border-right: 1px solid #93663834;
+}
+#catalogue h3 {
+  margin: 14px 0 6px;
+  color: #905326;
+  font:
+    bold 13px/1.6 STSong,
+    serif;
+  letter-spacing: 0.12em;
+}
+#catalogue h3::before {
+  content: '◆';
+  font-size: 9px;
+  margin-right: 9px;
+}
+#catalogue .items {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+#collection #catalogue button {
+  transition-duration: 0s;
+  padding: 0 4px;
+  height: clamp(32px, 4.5vh, 44px);
+  font-size: 14px;
+  border: 1px solid #8660272e;
+  border-radius: 11px;
+}
+#collection #catalogue [aria-current='true'],
+#collection #inspect[aria-pressed='true'],
+#collection #spin[aria-pressed='true'],
+#collection #pose[aria-pressed='true'] {
+  background: var(--pine);
+  color: #ffe3a6;
+}
+.studioInfo {
+  position: absolute;
+  isolation: isolate;
+  bottom: max(env(safe-area-inset-bottom), 22px);
+  left: var(--side);
+  right: 0;
+  text-align: center;
+}
+#collection.magnified .studioInfo::before {
+  content: '';
+  position: absolute;
+  inset: -44px -2px -52px 0;
+  background: linear-gradient(180deg, transparent, #fbeed5ec 25%, #f5e4c8 82%);
+  z-index: -1;
+}
+#collection.magnified #catalogue {
+  background: linear-gradient(90deg, #faedd3ed, #faedd3e8);
+  box-shadow: -32px 0 0 #faedd3ef;
+  border-radius: 0 16px 16px 0;
+}
+.specimen,
+.studioControls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.specimen button {
+  border: 1px solid #95734966;
+  background: #fffcef60;
+  padding: 0;
+  width: 41px;
+}
+.specimen > div {
+  min-width: 166px;
+}
+.specimen small {
+  font: 600 11px/1.4 system-ui;
+  letter-spacing: 0.17em;
+  color: #936033;
+}
+#itemName {
+  font-size: clamp(28px, 2.6vw, 40px);
+  letter-spacing: 0.15em;
+  line-height: 1.3;
+  margin-right: -0.15em;
+}
+#itemNote {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  margin: 5px auto 12px;
+  max-width: 93%;
+}
+#chooseItem {
+  display: none;
+}
+.studioControls span {
+  font-size: 12px;
+  color: #576155;
+}
+#collection .studioControls button {
+  height: 35px;
+  border: 1px solid #2143383d;
+  font-size: 13px;
+}
+#collection .studioControls svg {
+  width: 16px;
+}
+@media (max-width: 850px), (max-height: 590px) {
+  #collection {
+    --side: 0px;
+  }
+  #catalogue {
+    display: none;
+  }
+  #chooseItem {
+    display: block;
+    border: 1px solid #2143384d;
+    border-radius: 16px;
+    background: #fffef047;
+    padding: 5px;
+    font-size: 13px;
+    max-width: 128px;
+  }
+  .studioControls span {
+    display: none;
+  }
+  #album {
+    display: none;
+  }
+  #itemNote {
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) {
+  #studioPad {
+    inset: 10px 0 76px;
+  }
+  .studioTitle h2 {
+    font-size: 18px;
+  }
+  #collection #backToGame {
+    font-size: 12px;
+    height: 33px;
+  }
+  #collection .studioInfo {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    bottom: 10px;
+  }
+  #itemNote {
+    display: none;
+  }
+  #itemName {
+    font-size: 21px;
+  }
+  .specimen > div {
+    min-width: 110px;
+  }
+}
+
+@media (max-width: 480px), (max-height: 540px) {
+  .studioControls {
+    gap: 5px;
+  }
+  #collection #resetStudio svg,
+  #collection #spin svg {
+    display: none;
+  }
+  #collection .studioControls button {
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  #chooseItem {
+    max-width: 94px;
+  }
+}
+@media (max-width: 375px) {
+  #collection .studioControls button {
+    padding: 0 6px;
+    min-width: 37px;
+  }
+  #collection #chooseItem {
+    max-width: 83px;
+  }
+}
+@media (max-width: 550px) and (max-height: 540px) {
+  .studioControls svg {
+    display: none;
+  }
+  #collection .studioInfo {
+    gap: 6px;
+  }
+  .specimen {
+    gap: 3px;
+  }
+  .specimen > div {
+    min-width: 85px;
+  }
 }

@@ -115,7 +115,8 @@ export function bake(g: T.Group, paint = true) {
     const geo: T.BufferGeometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
     geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld))
     for (const key of Object.keys(geo.attributes))
-      if (!['position', 'normal'].includes(key)) geo.deleteAttribute(key)
+      if (!['position', 'normal'].includes(key) && !(key === 'uv' && o.material.map))
+        geo.deleteAttribute(key)
     const m = paint && o.material instanceof T.MeshPhongMaterial ? standard : o.material
     if (m === standard) {
       const buf = new Float32Array(geo.attributes.position.count * 3)
@@ -172,6 +173,13 @@ const shadow = new T.MeshBasicMaterial({
   opacity: 0.76,
 })
 const plane = new T.PlaneGeometry(1, 1)
+export function contactBatch(capacity: number) {
+  const batch = new T.InstancedMesh(plane, shadow, capacity)
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  batch.frustumCulled = false
+  batch.count = 0
+  return batch
+}
 export function contact(o: T.Object3D, x: number, y: number, z: number, w: number, d = w) {
   const m = mesh(o, plane, shadow, x, y, z)
   m.rotation.x = -PI / 2

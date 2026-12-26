@@ -40,6 +40,11 @@ export class CameraRig {
     this.mode = mode
     if (mode === 'top') this.go(0, 89.9, 25.3 * Math.max(1, 1.04 / this.camera.aspect), new V(), time)
     else if (mode === 'close') this.go(-0.22, 21, 7.5 * this.factor, focus.clone().setY(0.59), time)
+    else if (mode === 'keeper') this.go(0.32, 15, 5.69 * this.factor, new V(-10.36, -0.584, 6.64), time)
+    else if (mode === 'island') this.go(1.2, 20, 45.7 * this.factor, new V(0, -3.42, 0), time)
+    else if (mode === 'pavilion')
+      this.go(-0.36, 9, 13.95 * this.factor, new V(-5.24, 0.05, -19.43), time)
+    else if (mode === 'hero') this.go(2.71, 9, 12.42 * this.factor, new V(-3.43, 1.64, 10.41), time)
     else if (mode === 'fox') this.go(-0.47, 12, 14 * this.factor, new V(3.5, 1.68, -9.57), time)
     else if (mode === 'tour') {
       this.go(this.now.angle, 22, 24 * this.factor, new V(0, 0.45, 0), time)
@@ -73,7 +78,7 @@ export class CameraRig {
     this.free()
     this.now.distance = clamp(
       this.now.distance * m,
-      this.now.pitch < 0.042 ? 21.01 : 2.35,
+      this.now.pitch <= 0 ? 21.01 : 2.35,
       52 * this.factor,
     )
   }

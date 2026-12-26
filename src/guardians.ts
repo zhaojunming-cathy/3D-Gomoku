@@ -1,325 +1,179 @@
 import * as T from 'three'
-import { V, PI, TAU, group, bake, lit, orb, glow, plume, curve, gold, hoop, smooth } from './art'
+import { PI, glow, group, smooth, clamp } from './art'
+import { model, part } from './models'
 const { sin, cos } = Math
-const aqua = lit('#78fff1'),
-  sun = lit('#ffdd76'),
-  milk = lit('#fffacd')
-const sea = new T.MeshPhongMaterial({ color: '#124764', emissive: '#0d314c', shininess: 65 })
-const scales = new T.MeshPhongMaterial({ color: '#118894', emissive: '#065550' })
-const fire = new T.MeshPhongMaterial({ color: '#f64e16', emissive: '#bf3105' })
+
+// The bronze inlay, jade belly and ink hull all share the same moving skeleton.
+// Bind by X in the sculpt's rest pose. Separate bone origins avoid stepping at the curls.
+function bind(body: T.Object3D) {
+  const count = 30,
+    first = -4.2,
+    step = 9.24 / count
+  const bones = Array.from({ length: count + 1 }, (_, i) => {
+    const b = new T.Bone()
+    b.name = 'Spine' + i
+    b.position.x = first + i * step
+    body.add(b)
+    return b
+  })
+  body.updateWorldMatrix(true, true)
+  const skeleton = new T.Skeleton(bones)
+  for (const name of ['DragonSilk', 'GiltBack', 'WaveCrest']) {
+    const old = part(body, name) as T.Mesh
+    const g = old.geometry.clone()
+    const a = g.attributes.position
+    const joints = new Uint16Array(a.count * 4),
+      weights = new Float32Array(a.count * 4)
+    for (let i = 0; i < a.count; i++) {
+      const t = clamp((a.getX(i) - first) / step, 0, count - 0.0001)
+      const k = Math.floor(t)
+      joints[i * 4] = k
+      joints[i * 4 + 1] = k + 1
+      weights[i * 4] = 1 - (t - k)
+      weights[i * 4 + 1] = t - k
+    }
+    g.setAttribute('skinIndex', new T.BufferAttribute(joints, 4))
+    g.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
+    const skin = new T.SkinnedMesh(g, old.material)
+    skin.name = name
+    skin.frustumCulled = false
+    body.add(skin)
+    skin.bind(skeleton, new T.Matrix4())
+    old.removeFromParent()
+  }
+  for (const name of ['XHead', 'ForeL', 'ForeR', 'HindL', 'HindR', 'TailFlame']) {
+    const node = part(body, name)
+    bones[clamp(Math.round((node.position.x - first) / step), 0, count)].attach(node)
+  }
+  return bones
+}
+
 export class Dragon {
-  root: T.Group
-  head: T.Group
-  parts: T.Group[] = []
-  pearl: T.Group
-  spine: T.Mesh
-  constructor(o: T.Object3D) {
-    this.root = group(o)
-    const geometry = new T.BufferGeometry()
-    const vertices = new Float32Array(73 * 12 * 3),
-      indices: number[] = []
-    for (let i = 1; i <= 72; i++)
-      for (let j = 0; j < 12; j++) {
-        const a = i * 12 + j,
-          b = i * 12 + ((j + 1) % 12)
-        indices.push(a - 12, a, b - 12, b - 12, a, b)
-      }
-    geometry.setIndex(indices)
-    geometry.setAttribute('position', new T.BufferAttribute(vertices, 3))
-    const bodyMat = sea.clone()
-    bodyMat.side = T.DoubleSide
-    this.spine = new T.Mesh(geometry, bodyMat)
-    this.spine.frustumCulled = false
-    this.root.add(this.spine)
-    this.head = group(this.root)
-    const head = this.head
-    const skull = group(head)
-    orb(skull, sea, 0, 0, 0, 0.88, 0.8, 1.03)
-    orb(skull, '#ffc35c', 0, -0.474, 0.71, 0.692, 0.3, 1.05)
-    orb(skull, '#482337', 0, -0.361, 0.84, 0.647, 0.17, 1.04)
-    orb(skull, scales, 0, -0.065, 0.94, 0.72, 0.39, 0.93)
-    orb(skull, sea, 0, 0.04, 1.58, 0.685, 0.39, 0.45)
-    orb(skull, milk, 0, 0.45, 0.83, 0.121, 0.271, 0.124)
-    for (let i = 0; i < 7; i++) {
-      const a = (i - 3) * 0.514
-      plume(
-        skull,
-        i % 2 === 0 ? scales : sea,
-        [
-          new V(),
-          new V(sin(a) * 0.86, cos(a) * 0.75, -0.37),
-          new V(sin(a) * 1.38, cos(a) * 1.22, -1.22),
-          new V(sin(a) * 1.56, cos(a) * 1.12, -1.95),
-        ],
-        [0.22, 0.417, 0.28, 0.003],
-        0.96,
-      )
-    }
-    for (const s of [-1, 1]) {
-      const point = (x: number, y: number, z: number) => new V(s * x, y, z)
-      const antler = [
-        point(0.48, 0.42, -0.29),
-        point(0.78, 1, -0.83),
-        point(0.85, 1.36, -1.48),
-        point(1.21, 1.59, -2.25),
-      ]
-      plume(skull, gold, antler, [0.21, 0.169, 0.12, 0.003])
-      plume(
-        skull,
-        sun,
-        [antler[1], point(1.19, 1.29, -0.96), point(1.32, 1.57, -1.32)],
-        [0.125, 0.09, 0.001],
-      )
-      plume(
-        skull,
-        sun,
-        [antler[2], point(0.69, 1.89, -1.67), point(0.74, 2.01, -2.04)],
-        [0.098, 0.063, 0.002],
-      )
-      orb(skull, sea, s * 0.56, 0.213, 0.635, 0.329, 0.281, 0.258)
-      orb(skull, aqua, s * 0.57, 0.233, 0.796, 0.261, 0.168, 0.146).rotation.z = s * 0.39
-      orb(skull, '#102739', s * 0.523, 0.244, 0.92, 0.049, 0.131, 0.034)
-      plume(
-        skull,
-        gold,
-        [point(0.31, 0.41, 0.92), point(0.71, 0.579, 0.66), point(1.24, 0.73, -0.22)],
-        [0.097, 0.16, 0.006],
-      )
-      orb(skull, aqua, s * 0.33, 0.17, 1.94, 0.138, 0.052, 0.057).rotation.z = s * 0.42
-      plume(
-        skull,
-        milk,
-        [point(0.51, -0.193, 1.41), point(0.53, -0.43, 1.45), point(0.59, -0.61, 1.35)],
-        [0.122, 0.083, 0.002],
-      )
-      curve(
-        skull,
-        sun,
-        [
-          point(0.56, 0.07, 1.65),
-          point(1.34, 0.019, 1.97),
-          point(1.97, 0.41, 1.29),
-          point(2.27, 0.34, 0.33),
-          point(2.63, 0.716, -0.36),
-        ],
-        0.036,
-        28,
-      )
-      plume(
-        skull,
-        aqua,
-        [point(0.25, -0.48, 0.39), point(0.58, -0.78, 0.15), point(0.79, -0.99, -0.769)],
-        [0.037, 0.258, 0.005],
-      )
-      glow(head, '#2fffe1', 1.25, s * 0.57, 0.226, 0.989, 0.84)
-    }
-    bake(skull, false)
-    this.pearl = group(head, 0, 0.14, 3.35)
-    orb(this.pearl, milk, 0, 0, 0, 0.28)
-    glow(this.pearl, '#ffb62e', 2.78, 0, 0, 0, 0.98)
-    hoop(this.pearl, sun, 0, 0, 0, 0.478, 0.018).rotation.x = 1
-    const segment = group(this.root)
-    orb(segment, sea, 0, 0, 0, 0.701, 0.695, 0.89, 0)
-    orb(segment, scales, 0, 0.08, 0.05, 0.717, 0.676, 0.766, 0)
-    orb(segment, gold, 0, -0.418, 0, 0.559, 0.32, 0.75, 0)
-    plume(
-      segment,
-      aqua,
-      [new V(0, 0.58, 0), new V(0, 0.867, -0.18), new V(0, 1.03, -0.5)],
-      [0.19, 0.136, 0.009],
-      0.76,
-      6,
-    )
-    for (const s of [-1, 1])
-      curve(
-        segment,
-        sun,
-        [new V(s * 0.65, -0.229, -0.31), new V(s * 0.721, 0.02, -0.018), new V(s * 0.62, 0.409, -0.13)],
-        0.029,
-        4,
-      )
-    bake(segment, false)
-    this.parts.push(segment)
-    for (let j = 1; j < 45; j++) {
-      const g = segment.clone()
-      this.parts.push(g)
-      this.root.add(g)
-      if ([5, 19].includes(j))
-        for (const s of [-1, 1]) {
-          plume(
-            g,
-            scales,
-            [
-              new V(0.46 * s, -0.2, 0),
-              new V(1.06 * s, -0.44, -0.25),
-              new V(1.24 * s, -0.813, 0.26),
-              new V(1.47 * s, -1, 0.56),
-            ],
-            [0.259, 0.194, 0.146, 0.15],
-          )
-          for (let k = -1; k <= 1; k++)
-            plume(
-              g,
-              sun,
-              [
-                new V(1.44 * s, -1, 0.5),
-                new V((1.49 + k * 0.2) * s, -1.06, 0.78),
-                new V((1.49 + k * 0.26) * s, -1.19, 0.93),
-              ],
-              [0.072, 0.067, 0.004],
-            )
-        }
-    }
+  root: T.Object3D
+  head: T.Object3D
+  jaw: T.Object3D
+  tail: T.Object3D
+  legs: T.Object3D[]
+  whiskers: T.Object3D[]
+  bones: T.Bone[]
+  source: T.Object3D
+  constructor(stage: T.Object3D) {
+    this.root = model('guardians', 'Xuanlan')
+    this.bones = bind(this.root)
+    stage.add(this.root)
+    this.root.traverse((o) => {
+      o.castShadow = false
+      o.receiveShadow = false
+    })
+    this.head = part(this.root, 'XHead')
+    this.jaw = part(this.head, 'DragonJaw')
+    this.tail = part(this.root, 'TailFlame')
+    this.legs = ['ForeL', 'ForeR', 'HindL', 'HindR'].map((name) => part(this.root, name))
+    this.whiskers = ['L', 'R'].map((s) => part(this.head, 'Whisker' + s))
+    this.source = group(this.head, 0, -0.36, 1.36)
+    for (const s of [-1, 1]) glow(this.head, '#42f9ce', 0.53, s * 0.496, 0.252, 0.794, 0.134)
+    glow(this.head, '#2cffce', 0.73, 0, 0.539, 0.836, 0.329)
+    glow(this.tail, '#40f9db', 2.36, 0.785, 0.497, 0, 0.34)
   }
   update(t: number) {
-    const u = t - 1.08
-    this.root.visible = u >= 0 && u < 4.85
+    const u = t - 0.83
+    this.root.visible = u >= 0 && t < 5.58
     if (!this.root.visible) return
-    // Sample the same path at staggered times so the tail follows every turn.
-    const path = (v: number) => {
-      const a = v * 2.08 - 2.74,
-        r = 6.15 * smooth(v * 1.61)
-      const h =
-        0.42 +
-        smooth(v * 1.42) * 3.84 +
-        1.1 * sin(a * 2 + 0.54) * smooth(v) +
-        smooth((v - 1.02) * 2.1) * 3.4 * (1 - smooth((v - 1.97) * 1.67)) +
-        smooth((v - 3.16) * 0.71) * 15
-      return new V(r * sin(a), h, r * cos(a))
+    const lift = smooth(u * 1.211),
+      depart = smooth((t - 3.894) * 0.626),
+      strike = sin(PI * smooth((t - 1.73) / 0.822))
+    this.root.scale.setScalar(0.001 + 0.941 * lift * (1 - depart))
+    this.root.position.set(
+      (1 - lift) * 1.7 - 0.416 * (t - 2.61) - 4.42 * depart,
+      0.762 + 3.04 * lift + 0.181 * sin(t * 3.046) - strike * 0.31 + 9.708 * depart,
+      -3.317 + 0.834 * sin(1.714 * t + 1.31) - 2.16 * depart,
+    )
+    this.root.rotation.set(
+      0.044 * sin(u * 2.7),
+      0.152 * sin(2.21 * u) - 0.63 * depart,
+      -0.177 * (1 - lift) - 0.519 * depart,
+    )
+    for (let i = 0; i < this.bones.length; i++) {
+      const b = this.bones[i]
+      const a = u * 3.14 - i * 0.264
+      const amount = 0.216 + i * 0.0084
+      b.position.y = amount * sin(a)
+      b.position.z = 0.494 * cos(0.73 * a)
+      b.rotation.set(0.096 * sin(1.23 * a), -0.211 * sin(0.73 * a), -0.79 * amount * cos(a))
     }
-    const pose = (g: T.Group, v: number, k: number) => {
-      g.visible = v > 0
-      if (!g.visible) return
-      g.position.copy(path(v))
-      g.lookAt(path(v + 0.04))
-      g.rotateZ(0.21 * sin(v * 3))
-      g.scale.setScalar(k * (0.001 + smooth(v * 3.2)) * (1 - smooth((u - 3.61) * 0.807)))
-    }
-    const geom = this.spine.geometry
-    const pos = geom.attributes.position
-    const normal = new V(1, 0, 0),
-      axis = new V(),
-      binormal = new V(),
-      vec = new V()
-    for (let i = 0; i <= 72; i++) {
-      const dt = i / 72,
-        v = Math.max(0, u - 1.877 * dt)
-      const center = path(v)
-      axis
-        .copy(path(v + 0.009))
-        .sub(center)
-        .normalize()
-      binormal.crossVectors(axis, normal).normalize()
-      normal.crossVectors(binormal, axis).normalize()
-      const rad = 0.609 * Math.sqrt(1 - dt) * smooth(v * 3.2) * (1 - smooth((u - 3.61) * 0.807))
-      for (let k = 0; k < 12; k++) {
-        const a = (k * TAU) / 12
-        vec
-          .copy(center)
-          .addScaledVector(normal, rad * cos(a))
-          .addScaledVector(binormal, rad * sin(a))
-        pos.setXYZ(i * 12 + k, vec.x, vec.y, vec.z)
-      }
-    }
-    pos.needsUpdate = true
-    geom.computeVertexNormals()
-    pose(this.head, u, 1.28)
-    this.pearl.rotation.y = t * 4
-    this.parts.forEach((g, j) => pose(g, u - (j + 1) * 0.041, (1 - j / 46) ** 0.5))
+    this.head.rotation.order = 'YXZ'
+    this.head.rotation.set(
+      0.171 + 0.381 * strike + 0.11 * sin(u * 3.17),
+      -0.638 + 0.281 * sin(u * 2.097),
+      -0.084 + 0.072 * cos(u * 2.3),
+    )
+    this.jaw.rotation.x = 0.066 + 0.437 * strike + 0.156 * Math.max(0, sin(u * 3))
+    this.whiskers.forEach(
+      (w, i) => (w.rotation.z = (i ? 1 : -1) * (0.089 * sin(u * 4.369 + i) + strike * 0.158)),
+    )
+    this.tail.rotation.z = 0.323 * sin(u * 4.214 + 0.71)
+    this.legs.forEach((leg, i) => {
+      const d = i % 2 ? 1 : -1
+      const phase = u * 3.21 + PI * (i % 2) + 0.512 * i
+      leg.rotation.x = d * (0.174 + 0.29 * sin(phase))
+      leg.rotation.z = 0.388 * cos(phase) - (i < 2 ? 0.436 * strike : 0)
+    })
   }
 }
+
 export class Phoenix {
-  root: T.Group
-  wings: T.Group[] = []
-  streamers: T.Group[] = []
-  constructor(o: T.Object3D) {
-    this.root = group(o)
-    const body = group(this.root)
-    orb(body, fire, 0, 0, 0, 0.69, 0.879, 1.16)
-    orb(body, sun, 0, -0.018, 0.304, 0.58, 0.738, 1.01)
-    plume(
-      body,
-      fire,
-      [new V(), new V(0, 0.45, 0.76), new V(0, 1.254, 0.81), new V(0, 1.54, 1.15)],
-      [0.65, 0.496, 0.308, 0.35],
-    )
-    orb(body, '#ffb431', 0, 1.62, 1.22, 0.433, 0.41, 0.486)
-    plume(
-      body,
-      milk,
-      [new V(0, 1.6, 1.53), new V(0, 1.54, 1.863), new V(0, 1.381, 2.066)],
-      [0.19, 0.146, 0.006],
-    )
-    for (let j = -1; j <= 1; j++)
-      plume(
-        body,
-        fire,
-        [new V(0, 1.747, 1.1), new V(0.38 * j, 2.2, 0.61), new V(0.55 * j, 2.56, 0.257)],
-        [0.123, 0.116, 0.008],
-      )
-    for (const s of [-1, 1]) {
-      orb(body, '#401727', 0.25 * s, 1.69, 1.576, 0.092, 0.12, 0.08)
-      orb(body, milk, 0.255 * s, 1.74, 1.645, 0.034)
-      const wing = group(this.root, 0.39 * s, 0.3, 0)
-      this.wings.push(wing)
-      for (let layer = 0; layer < 3; layer++)
-        for (let i = 0; i < 14 - layer * 3; i++) {
-          const ang = (i / (13 - layer * 3)) * 1.26 - 0.34
-          const l = (6.7 - 1.35 * layer) * (1 - i * 0.022)
-          const end = new V(s * l * cos(ang), 1.7 - 0.13 * i + 0.23 * layer, -l * sin(ang))
-          const middle = end.clone().multiplyScalar(0.65)
-          middle.y += 0.52 - i * 0.037
-          const join = new V(0.6 * s, 0.12, -0.36)
-          plume(
-            wing,
-            [fire, sun, milk][layer],
-            [join, middle, end],
-            [0.2, 0.55 - layer * 0.08, 0.007],
-            0.54,
-            8,
-          )
-        }
-      bake(wing, false)
-    }
-    for (let k = -4; k <= 4; k++) {
-      const tail = group(this.root, 0, 0, -0.5)
-      this.streamers.push(tail)
-      plume(
-        tail,
-        k % 2 === 0 ? fire : sun,
-        [
-          new V(),
-          new V(0.57 * k, -0.157, -1.5),
-          new V(0.81 * k, -0.6, -3.92),
-          new V(k * 0.98, 1.19, -7.4 + 0.29 * Math.abs(k)),
-        ],
-        [0.21, 0.422, 0.23, 0.004],
-        0.66,
-        8,
-      )
-    }
-    glow(this.root, '#ff852e', 6, 0, 0.62, -0.6, 0.76)
-    bake(body, false)
+  root: T.Object3D
+  wings: T.Object3D[][]
+  streamers: T.Object3D[]
+  head: T.Object3D
+  source: T.Object3D
+  constructor(stage: T.Object3D) {
+    this.root = model('guardians', 'Xiyu')
+    stage.add(this.root)
+    this.root.traverse((o) => {
+      o.castShadow = false
+      o.receiveShadow = false
+    })
+    this.wings = ['L', 'R'].map((s) => ['Shoulder', 'Elbow', 'Wrist'].map((n) => part(this.root, n + s)))
+    this.streamers = Array.from({ length: 5 }, (_, i) => part(this.root, 'Train' + i))
+    this.head = part(this.root, 'Crown')
+    this.source = group(this.root, 0, 0.22, 0.964)
+    glow(this.source, '#ffba54', 2.405, 0, 0, 0, 0.46)
+    for (const s of [-1, 1]) glow(this.root, '#FFAB22', 2.14, s * 0.867, 0.929, 0.754, 0.246)
+    glow(this.head, '#ff7841', 2.358, 0, 0.572, -0.436, 0.37)
   }
   update(t: number) {
-    const v = t - 1.04
-    this.root.visible = v >= 0 && v < 4.74
+    const u = t - 0.819
+    this.root.visible = u >= 0 && t < 5.58
     if (!this.root.visible) return
-    const a = v * 1.75 - 3.67,
-      r = 3.82 * smooth(v * 0.87)
+    const lift = smooth(u * 1.11),
+      depart = smooth((t - 4.06) * 0.654)
+    const flap = 4.3 * u - 2.83
+    this.root.scale.setScalar(0.001 + 0.839 * lift * (1 - depart))
     this.root.position.set(
-      sin(a) * r,
-      0.3 + smooth(v * 0.84) * 4.8 + sin(v * 5.16) * 0.66 + smooth(v - 3.26) * 13,
-      cos(a) * r,
+      0.284 * sin(1.9 * u),
+      1.084 + 3.286 * lift - 0.206 * cos(flap) + 10.867 * depart,
+      -3.38 + 0.59 * cos(1.373 * u),
     )
-    this.root.rotation.y = a + PI * 0.5
-    this.root.scale.setScalar(0.01 + smooth(v * 1.22) * (1 - smooth(v - 3.56)))
-    this.wings.forEach((g, i) => {
-      g.rotation.z = (i ? 1 : -1) * (0.1 + sin(v * 5.16) * 0.58)
+    this.root.rotation.set(
+      -0.043 + 0.109 * sin(flap),
+      -0.226 * sin(1.947 * u) + 0.619 * depart,
+      0.051 * sin(3 * u),
+    )
+    this.head.rotation.y = 0.97 + 0.235 * sin(1.723 * u)
+    this.head.rotation.x = -0.187 + 0.134 * sin(2.347 * u)
+    this.streamers.forEach((plume, i) => {
+      plume.rotation.x = 0.195 * sin(flap * 0.73 + i * 0.47)
+      plume.rotation.y = 0.108 * sin(3.53 * u + i * 0.59)
+      plume.rotation.z = 0.043 * sin(3.32 * u) + 0.059 * (i - 2) * cos(2.57 * u)
     })
-    this.streamers.forEach((g, i) => {
-      g.rotation.x = 0.23 * sin(v * 4.4 + i * 0.59)
-      g.rotation.y = 0.18 * sin(v * 3.1 + i * 0.23)
+    this.wings.forEach(([root, elbow, wrist], i) => {
+      const s = i ? 1 : -1
+      root.rotation.z = s * (0.021 + 0.179 * sin(flap) - 0.931 * (1 - lift))
+      root.rotation.y = s * (0.204 * cos(flap) + 0.617 * (1 - lift))
+      elbow.rotation.z = s * (-0.062 + 0.139 * sin(flap - 0.657))
+      wrist.rotation.z = s * (0.031 + 0.142 * sin(flap - 1.341))
+      wrist.rotation.y = s * 0.268 * cos(flap - 0.82)
     })
   }
 }

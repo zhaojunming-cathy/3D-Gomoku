@@ -17,14 +17,16 @@ import {
 } from './rules.ts'
 import { candidates } from './ai.ts'
 import { Spirits, type Stone, accent } from './spirits'
+import { Tinglan } from './tinglan'
 import { Fox } from './fox'
 import { Magic } from './effects'
 import { CameraRig } from './view'
 import { Sound } from './audio'
 export type Mode = 'game' | 'intro' | 'rival' | 'pair'
-type Saved = { mode: Mode; moves: number[] }
+type Saved = { mode: Mode; moves: number[]; online: boolean }
 export const asPoint = (i: number) => (i >= 0 ? new V(xOf(i), 0, zOf(i)) : new V())
 export class Match {
+  hero: Tinglan
   fox: Fox
   fx: Magic
   team: Spirits
@@ -32,6 +34,7 @@ export class Match {
   rig: CameraRig
   t = 0
   hover = -1
+  pressed = false
   difficulty = 1
   board = readBoard([])
   moves: number[] = []
@@ -57,6 +60,17 @@ export class Match {
   online = false
   remote = false
   networkInfo = ''
+  setOnline(enabled: boolean) {
+    this.online = enabled
+    this.networkInfo = ''
+    if (!enabled) {
+      this.abort?.abort()
+      this.abort = undefined
+      this.remote = false
+      this.aiWords = ''
+    }
+    this.change()
+  }
   aiWords = ''
   requestId = 0
   worker?: Worker
@@ -66,6 +80,7 @@ export class Match {
   change = () => {}
   constructor(scene: T.Scene, rig: CameraRig) {
     this.fox = new Fox(scene)
+    this.hero = new Tinglan(scene)
     this.fx = new Magic(scene)
     this.team = new Spirits(scene)
     this.rig = rig
@@ -108,9 +123,10 @@ export class Match {
     if (!this.demo && (mode === 'intro' || mode === 'rival') && this.moves.length && !this.endedGame) {
       const copy = this.moves.slice()
       if (this.mode === 'game' && copy.length % 2) copy.pop()
-      this.saved = { mode: this.mode, moves: copy }
+      this.saved = { mode: this.mode, moves: copy, online: this.online }
     } else if (mode === 'game' || mode === 'pair') this.saved = undefined
     this.mode = mode
+    if (mode !== 'game') this.online = false
     this.reset(game ?? (mode === 'intro' ? demo : mode === 'rival' ? rivalDemo : []))
     this.rig.preset('home', new V(), this.reduced ? 0 : 0.72)
     this.say(
@@ -120,13 +136,16 @@ export class Match {
           ? '我有两条路，你能守住吗？'
           : mode === 'pair'
             ? '这次我来观棋。黑方请先。'
-            : '我叫阿栗。你执黑，先请。',
+            : '我叫阿绯。你执黑，先请。',
       4.2,
     )
   }
   back() {
     const save = this.saved
-    if (save) this.begin(save.mode, save.moves)
+    if (save) {
+      this.online = save.online
+      this.begin(save.mode, save.moves)
+    }
   }
   reset(moves: number[]) {
     if (this.frozen) this.toggleFreeze()
@@ -146,8 +165,10 @@ export class Match {
     this.winner = 0
     this.flying = undefined
     this.hover = -1
+    this.pressed = false
     this.directing = false
     this.fox.thinking = false
+    this.hero.action = this.hero.tapped = -20
     this.fox.dizzy = this.fox.action = this.fox.happy = this.fox.worried = this.fox.tapped = -20
     this.speech = ''
     this.message = ''
@@ -159,7 +180,7 @@ export class Match {
     this.team.clear()
     this.fx.reset()
     moves.forEach((i, k) => this.team.add(i, ((k % 2) + 1) as Side))
-    this.fx.connect(lines(this.board), this.team)
+    this.fx.connect(lines(this.board), this.team, this.last)
     this.change()
   }
   undo() {
@@ -182,7 +203,7 @@ export class Match {
     if (this.board[i]) {
       this.cue = i
       this.cueEnd = this.t + 1.2
-      const s = this.team.list.find((s) => s.i === i)!
+      const s = this.team.byIndex.get(i)!
       s.wave = this.t
       this.audio.chatter(s.side === 2)
       // A touch propagates through the connected group once, in distance order.
@@ -197,7 +218,7 @@ export class Match {
         for (const index of current.linked)
           if (!seen.has(index)) {
             seen.add(index)
-            queue.push(this.team.list.find((f) => f.i === index)!)
+            queue.push(this.team.byIndex.get(index)!)
           }
       }
       this.fx.burst(asPoint(i).setY(0.75), accent[s.side], 12, 0.51)
@@ -220,6 +241,9 @@ export class Match {
     this.cue = i
     this.cueEnd = this.t + 1.73
     if (s === 2) this.fox.action = this.t
+    else this.hero.action = this.t
+    const origin = s === 1 ? this.hero.held : this.fox.arms[0]
+    this.flying.origin = origin.localToWorld(s === 1 ? new V() : new V(0, -1.61, 0.34))
     this.change()
   }
   arrive(stone: Stone) {
@@ -233,15 +257,15 @@ export class Match {
     this.flying = undefined
     const all = lines(this.board)
     this.fx.land(i, this.t, side)
-    this.fx.connect(all, this.team)
+    this.fx.connect(all, this.team, i)
     if (busted.length) {
       this.fx.guardAt = this.t
       this.fx.barrier.position.copy(asPoint(i))
     }
     for (const l of busted) {
       for (const j of l.ids) {
-        const s = this.team.list.find((s) => s.i === j)!
-        s.whacked = this.t
+        const s = this.team.byIndex.get(j)!
+        s.whacked = this.t + 0.076 * Math.hypot(xOf(j) - xOf(i), zOf(j) - zOf(i))
         this.fx.burst(s.point.clone().setY(0.48), accent[s.side], 8, 0.8)
       }
     }
@@ -250,7 +274,15 @@ export class Match {
     this.audio.land(side, n, busted.length > 0)
     if (self && n >= 2)
       self.ids.forEach((j, k) => {
-        this.team.list.find((s) => s.i === j)!.wave = this.t + 0.096 * k
+        if (n >= 3)
+          this.fx.dust.burst(
+            asPoint(j).setY(0.29),
+            accent[side],
+            n === 3 ? 10 : n === 4 ? 19 : 32,
+            0.48,
+            this.t + 0.096 * k,
+          )
+        this.team.byIndex.get(j)!.wave = this.t + 0.096 * k
       })
     this.message = busted.length
       ? '破势'
@@ -302,7 +334,7 @@ export class Match {
               : n === 3
                 ? '小玉兔们，靠拢！'
                 : ''),
-        2.54,
+        this.aiWords ? 3.68 : 2.54,
       )
       this.aiWords = ''
     }
@@ -341,6 +373,7 @@ export class Match {
   }
   async think() {
     this.phase = 'thinking'
+    this.networkInfo = ''
     this.fox.thinking = true
     this.thinkUntil = this.t + 1.06 + Math.random() * 0.45
     this.intent = -1
@@ -365,22 +398,39 @@ export class Match {
       const ctrl = (this.abort = new AbortController())
       const timeout = setTimeout(() => ctrl.abort(), 5200)
       this.remote = true
+      this.change()
+      let why = '连接失败'
+      const choices = moves.slice(0, 5).map((m) => m.i)
       try {
         const response = await fetch('/api/move', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ moves: this.moves, choices: moves.map((m) => m.i) }),
+          body: JSON.stringify({ moves: this.moves, choices }),
           signal: ctrl.signal,
         })
-        if (!response.ok) throw Error('remote')
         const reply = await response.json()
         if (this.abort !== ctrl) return
-        if (!moves.some((m) => m.i === reply.i)) throw Error('illegal')
+        if (!response.ok) {
+          const reason: Record<string, string> = {
+            busy: '请求频繁',
+            balance: '余额不足',
+            timeout: '超时',
+            auth: '密钥无效',
+            invalid: '落点无效',
+          }
+          if (Object.hasOwn(reason, reply.reason)) why = reason[reply.reason]
+          throw Error('remote')
+        }
+        if (!choices.includes(reply.i)) {
+          why = '落点无效'
+          throw Error('illegal')
+        }
         this.intent = reply.i
         this.aiWords = String(reply.text || '').slice(0, 28)
-        this.networkInfo = 'DeepSeek'
+        this.networkInfo = '本手由 DeepSeek 选择'
       } catch {
-        if (this.abort === ctrl) this.networkInfo = '本手使用本地 AI'
+        if (this.abort === ctrl)
+          this.networkInfo = (ctrl.signal.aborted ? '超时' : why) + ' · 本手由本地 AI 选择'
       } finally {
         clearTimeout(timeout)
         if (this.abort === ctrl) {
@@ -390,6 +440,44 @@ export class Match {
         }
       }
     }
+  }
+  reframe() {
+    // Refit the current shot if a player turns the phone during a summoning.
+    if (this.playingMovie && this.directing && this.endT < 4.8) {
+      this.victoryShot(this.endT < 0.76 ? 0 : this.endT < 2.28 ? 1 : 2, 0)
+    } else if (this.rig.mode !== 'free') this.rig.preset(this.rig.mode, this.focus, 0)
+    this.rig.update(0)
+  }
+  private victoryShot(beat: number, time: number) {
+    const { dx, dz, ids, side } = this.win!
+    const yaw = Math.atan2(-dz, dx)
+    const center = asPoint(ids[0]).lerp(asPoint(ids[ids.length - 1]), 0.5)
+    const w = Math.hypot(dx, dz) * (ids.length - 1) + 1
+    // The dragon sweeps sideways beyond both end stones while the phoenix rises vertically.
+    // Compensate for the depth of the dragon's arc on narrow screens.
+    const aspect = this.rig.camera.aspect
+    const span = side === 1 ? 1.94 - 0.24 * aspect : 1.24
+    const fit = Math.max(1, span / aspect, w / (7.88 * aspect))
+    const higher = Math.max(0, 1 - aspect) * 10
+    const at = side === 1 ? 3.037 : 3.509
+    if (beat === 0)
+      this.rig.go(
+        yaw + 0.059,
+        12,
+        Math.max(6.83, w * 1.11, (w * 1.56) / aspect),
+        center.setY(0.991),
+        time,
+      )
+    if (beat === 1)
+      this.rig.go(yaw + 0.231, 6.9 + higher, (side === 1 ? 11.424 : 12.341) * fit, center.setY(at), time)
+    if (beat === 2)
+      this.rig.go(
+        yaw + 0.012,
+        8.3 + higher,
+        (side === 1 ? 11.786 : 12.184) * fit,
+        center.setY(at + 0.187),
+        time,
+      )
   }
   victory(line: Line) {
     this.phase = 'win'
@@ -405,12 +493,12 @@ export class Match {
       this.fox.dizzy = this.t + 2.29
     } else this.fox.happy = this.t
     this.audio.win()
-    if (this.directing) this.rig.go(-0.22, 29, 12.1 * this.rig.factor, this.focus.setY(0.83), 0.98)
+    if (this.directing) this.victoryShot(0, 0.716)
     this.change()
   }
   replay() {
     if (!this.win) return
-    this.fx.particles = []
+    this.fx.dust.clear()
     this.audio.cancel()
     this.victory(this.win)
   }
@@ -431,7 +519,7 @@ export class Match {
     this.ended = this.t - 6.12
     this.endT = 6.12
     this.directing = false
-    this.fx.particles = []
+    this.fx.dust.clear()
     this.rig.preset('home', new V(), 0.31)
     this.change()
   }
@@ -455,10 +543,8 @@ export class Match {
       const old = this.endT
       this.endT = t - this.ended
       if (this.directing) {
-        if (old < 1 && this.endT >= 1)
-          this.rig.go(0.34, 29, 28.1 * this.rig.factor, new V(0, 2, 0), 1.32)
-        if (old < 2.32 && this.endT >= 2.32)
-          this.rig.go(-0.41, 34, 29.6 * this.rig.factor, new V(0, 2, 0), 2.48)
+        if (old < 0.76 && this.endT >= 0.76) this.victoryShot(1, 0.833)
+        if (old < 2.28 && this.endT >= 2.28) this.victoryShot(2, 2.016)
         if (old < 4.8 && this.endT >= 4.8) this.rig.preset('home', new V(), 1.12)
       }
       if (old < 5.9 && this.endT >= 5.9) {
@@ -475,16 +561,29 @@ export class Match {
           : this.last,
     )
     if (this.phase === 'win' && this.endT > 1 && this.endT < 5.33)
-      watch.copy(this.winner === 1 ? this.fx.dragon.head.position : this.fx.phoenix.root.position)
+      (this.winner === 1 ? this.fx.dragon.head : this.fx.phoenix.root).getWorldPosition(watch)
     if (this.phase === 'ready' && this.t - this.fox.tapped < 1.47) watch.copy(this.rig.camera.position)
     this.fox.update(t, dt, watch)
+    const greet = this.t - this.hero.tapped < 1.26
+    this.hero.update(t, dt, greet ? this.rig.camera.position : watch, this.winner)
     const wins = this.win?.ids ?? []
-    this.team.update(t, this.rig.camera.position, this.hover, this.cue, wins, this.endT, this.winner, dt)
+    this.team.update(
+      t,
+      this.rig.camera,
+      this.hover,
+      this.cue,
+      wins,
+      this.endT,
+      this.winner,
+      dt,
+      this.rig.now.distance,
+    )
     this.fx.update(
       t,
       dt,
       this.team,
       this.phase === 'ready' ? this.hover : -1,
+      this.pressed,
       this.hint,
       this.flying ? (this.moves.at(-2) ?? -1) : this.last,
       wins,

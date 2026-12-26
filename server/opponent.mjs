@@ -31,15 +31,19 @@ export async function play({ moves, choices }, key, ask = fetch) {
         {
           role: 'system',
           content:
-            '你叫阿栗，是只灵巧好胜的小狐狸。15路自由五子棋，按行编号0到224，黑先白后，moves按顺序，白方由你执。只可从choices选择一个整数，按本局变化向玩家说一句自然、有趣的中文短句，16字内，不报坐标。不要解释分析。只返回json，例 {"i":112,"text":"这一步让我来守。"}。',
+            '你叫阿绯，是只灵巧好胜的小狐狸。15路自由五子棋，按行编号0到224，黑先白后，moves按顺序，白方由你执。只可从choices选择一个整数，按本局变化向玩家说一句自然、有趣的中文短句，16字内，不报坐标。不要解释分析。只返回json，例 {"i":112,"text":"这一步让我来守。"}。',
         },
         { role: 'user', content: JSON.stringify({ moves, choices }) },
       ],
     }),
   })
-  if (!response.ok) throw new Error('remote unavailable')
+  if (!response.ok) {
+    // Keep provider messages and credentials on the server.
+    const reason = { 401: 'auth', 402: 'balance', 429: 'busy' }[response.status]
+    throw Object.assign(new Error('remote unavailable'), { reason: reason || 'unavailable' })
+  }
   const result = await response.json()
   const { i, text } = JSON.parse(result.choices[0].message.content)
-  if (!choices.includes(i)) throw new Error('invalid choice')
+  if (!choices.includes(i)) throw Object.assign(new Error('invalid choice'), { reason: 'invalid' })
   return { i, text: typeof text === 'string' ? text.slice(0, 28) : '' }
 }

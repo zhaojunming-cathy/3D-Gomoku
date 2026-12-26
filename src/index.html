@@ -7,7 +7,15 @@
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
     />
     <meta name="theme-color" content="#173d3c" />
-    <title>弈境 · 灵棋</title>
+    <meta
+      name="description"
+      content="在云屿上与狐狸阿绯下一盘 3D 五子棋。转动棋盘，唤醒龙凤，或邀请朋友同屏对弈。"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='11' fill='%23173d3c'/%3E%3Crect x='10' y='10' width='24' height='24' rx='4' transform='rotate(45 22 22)' fill='none' stroke='%23e9c783' stroke-width='2'/%3E%3Cg fill='%23f6dc9b'%3E%3Ccircle cx='22' cy='22' r='4'/%3E%3Ccircle cx='22' cy='13' r='2.4'/%3E%3Ccircle cx='22' cy='31' r='2.4'/%3E%3Ccircle cx='13' cy='22' r='2.4'/%3E%3Ccircle cx='31' cy='22' r='2.4'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <title>弈境 · 灵棋 | 3D 五子棋</title>
     <style>
       /*CSS*/
     </style>
@@ -15,7 +23,7 @@
   <body>
     <div id="stage"></div>
     <div id="shade"></div>
-    <div id="loading"><strong>弈境</strong><span>唤醒棋灵…</span></div>
+    <div id="loading" role="status" aria-live="polite"><strong>弈境</strong><span>打开云庭…</span></div>
     <header class="hud">
       <div class="title bar">
         <svg width="38" height="38" viewBox="0 0 44 44" aria-hidden="true">
@@ -36,18 +44,20 @@
         <div class="line"><b id="mode">云庭</b><small id="moves"></small></div>
       </div>
       <div class="bar utilities">
+        <button id="album" data-i="book" title="云庭造型册 (G)"></button>
         <button id="sound" data-i="sound" title="声音"></button>
         <button id="fs" data-i="expand" title="全屏"></button>
         <button id="help" data-i="help" title="玩法与操作"></button>
         <button id="settings" data-i="settings" title="对局设置"></button>
       </div>
     </header>
-    <div id="talk" hidden><b>阿栗</b><span></span></div>
+    <div id="talk" hidden><b>阿绯</b><span></span></div>
     <div class="hud" id="turn">
       <span class="coin"></span>
       <div><b></b><small></small></div>
     </div>
     <div id="notice" role="status" hidden></div>
+    <output id="fps" hidden></output>
     <div class="hud" id="tools">
       <div class="bar views">
         <button id="view" data-i="cam" title="切换视角 (V)"><span>视角</span></button>
@@ -61,13 +71,18 @@
         <button id="new" data-i="new" class="primary"><span>新对局</span></button>
       </div>
     </div>
-    <div id="guide" aria-live="polite"><span></span></div>
+    <div id="guide" aria-live="polite"><span></span><em id="caption"></em></div>
     <div id="cameraMenu" class="popover" hidden>
+      <button id="visit" data-i="book">云庭造型册<kbd>G</kbd></button>
       <button data-view="home" data-i="home">对弈<kbd>1</kbd></button>
       <button data-view="top" data-i="top">俯视<kbd>2</kbd></button>
       <button data-view="close" data-i="eye">棋子身边<kbd>3</kbd></button>
-      <button data-view="fox" data-i="paw">对手特写<kbd>4</kbd></button>
+      <button data-view="fox" data-i="paw">阿绯特写<kbd>4</kbd></button>
       <button data-view="tour" data-i="orbit">环岛巡游<kbd>5</kbd></button>
+      <button data-view="hero" data-i="people">听岚执子<kbd>6</kbd></button>
+      <button data-view="keeper" data-i="paw">罐边来客<kbd>7</kbd></button>
+      <button data-view="island" data-i="wave">云屿全景<kbd>8</kbd></button>
+      <button data-view="pavilion" data-i="home">松风亭<kbd>9</kbd></button>
     </div>
     <button id="freeze" class="bar" data-i="pause" hidden><span>定格</span></button>
     <div id="photoHint" hidden>拖动环视 · 滚轮推近 · 空格继续</div>
@@ -84,7 +99,12 @@
         <h2>开启新对局</h2>
         <p id="newInfo">黑方先手，横竖斜连成五子或更多即胜。</p>
         <button class="choice" data-mode="game" data-i="paw">
-          <span>与阿栗对弈<small>你执黑棋，阿栗执白棋</small></span>
+          <span>阿绯 · 本地 AI<small>你执黑棋，阿绯执白棋。可离线游玩</small></span>
+        </button>
+        <button class="choice" id="deepseek" data-i="stars" disabled>
+          <span
+            >阿绯 · DeepSeek<small id="deepseekNote">请先双击「启动弈境.command」打开联网版</small></span
+          >
         </button>
         <button class="choice" data-mode="pair" data-i="people">
           <span>同屏双人<small>两位玩家轮流落子</small></span>
@@ -95,17 +115,17 @@
         <h2>奇迹试演</h2>
         <p>从关键一手开始。试演中可随时回到原局。</p>
         <button class="choice" data-mode="intro" data-i="wave">
-          <span>墨灵唤龙<small>顺着金圈下两手，冲破阿栗的防线</small></span>
+          <span>墨灵唤龙<small>顺着金色花印下两手，冲破阿绯的防线</small></span>
         </button>
         <button class="choice" data-mode="rival" data-i="flame">
-          <span>玉兔引凤<small>挡住白棋的一端，看阿栗如何反击</small></span>
+          <span>玉兔引凤<small>挡住白棋的一端，看阿绯如何反击</small></span>
         </button>
       </section>
       <section id="settingsPanel">
         <small>云庭</small>
         <h2>对局设置</h2>
         <label
-          >阿栗的棋力<select id="level">
+          >阿绯的棋力<select id="level">
             <option>初识</option>
             <option selected>切磋</option>
             <option>高手</option>
@@ -116,35 +136,68 @@
         <label
           >画面<select id="quality">
             <option value="0">流畅</option>
-            <option value="1" selected>均衡</option>
+            <option value="1" selected>自适应</option>
             <option value="2">精细</option>
           </select></label
         >
-        <label>DeepSeek 棋友<input type="checkbox" id="llm" disabled /></label>
+        <label>显示帧率 <input type="checkbox" id="showFps" /></label>
+        <label id="onlineSwitch">本局使用 DeepSeek<input type="checkbox" id="llm" disabled /></label>
         <p id="network"></p>
         <button class="primary done">完成</button>
       </section>
       <section id="helpPanel">
         <small>自由五子棋</small>
         <h2>在云庭对弈</h2>
-        <p>黑色墨灵先手，白色玉兔随后。点交叉点落子，横、竖或斜向连成五子或更多即胜。无禁手。</p>
+        <p>
+          墨灵「墨团」执黑先手，玉兔「团雪」执白。点交叉点落子，横、竖或斜向连成五子或更多即胜。无禁手。
+        </p>
         <dl>
           <dt>环视</dt>
           <dd>按住拖动，绕棋盘旋转或改变俯仰角</dd>
           <dt>推近</dt>
           <dd>滚轮或双指捏合，右键拖动或双指平移</dd>
           <dt>逗逗它</dt>
-          <dd>点棋子或狐狸，双击棋子贴近观察</dd>
+          <dd>点棋子、阿绯或听岚，双击棋子贴近观察</dd>
           <dt>定格</dt>
           <dd>胜负演出时按空格暂停。此时可以绕着龙凤旋转，空格继续。</dd>
           <dt>归位</dt>
-          <dd>按 R 复位，1 至 5 切换镜头，H 隐藏或恢复界面</dd>
+          <dd>按 R 复位，1 至 9 切换镜头，H 隐藏或恢复界面</dd>
+          <dt>造型册</dt>
+          <dd>按 G 单独查看模型，左右键翻页，按 Esc 回到当前棋局</dd>
           <dt>悔棋</dt>
           <dd>按 Z 撤回，按 Esc 关闭面板或跳过演出</dd>
         </dl>
         <button class="primary done">回到棋盘</button>
       </section>
     </dialog>
+    <section id="collection" aria-label="云庭造型册" hidden>
+      <div id="studioPad" aria-label="拖动旋转，滚轮或双指缩放"></div>
+      <div class="studioTitle">
+        <span>弈境</span>
+        <h2>云庭造型册</h2>
+      </div>
+      <button id="backToGame" data-i="back">回到棋局</button>
+      <nav id="catalogue" aria-label="造型分类"></nav>
+      <div class="studioInfo">
+        <div class="specimen">
+          <button id="previousItem" data-i="prev" title="上一个"></button>
+          <div aria-live="polite">
+            <small id="pageIndex"></small>
+            <h2 id="itemName"></h2>
+          </div>
+          <button id="nextItem" data-i="next" title="下一个"></button>
+        </div>
+        <p id="itemNote"></p>
+        <div class="studioControls">
+          <select id="chooseItem" aria-label="选取造型"></select>
+          <button id="inspect" aria-pressed="false" title="查看面部细节" hidden>特写</button>
+          <button id="pose" aria-pressed="false" hidden>换姿势</button>
+          <button id="spin" data-i="orbit" aria-pressed="false">环绕</button>
+          <button id="resetStudio" data-i="home">归位</button>
+          <span>拖动旋转 · 滚轮缩放</span>
+        </div>
+      </div>
+    </section>
     <script>
       /*APP*/
     </script>

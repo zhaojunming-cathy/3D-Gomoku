@@ -88,3 +88,25 @@ test('服务端只发送棋谱，拒绝候选外的落点', async () => {
   assert.equal((await play({ ...body, other: 'local' }, 'test', fake(17))).i, 17)
   await assert.rejects(play(body, 'test', fake(8)))
 })
+test('上游请求失败只保留安全的状态标记，不回传原始消息', async () => {
+  for (const [status, reason] of [
+    [401, 'auth'],
+    [402, 'balance'],
+    [429, 'busy'],
+    [502, 'unavailable'],
+  ]) {
+    const body = { moves: [112], choices: [111, 113, 97] }
+    const mock = async (_url, options) => {
+      assert.equal(JSON.parse(options.body).model, 'deepseek-flash')
+      assert.equal(options.redirect, 'error')
+      return {
+        ok: false,
+        status,
+        json() {
+          throw Error('不应读取失败消息')
+        },
+      }
+    }
+    await assert.rejects(play(body, 'dummy', mock), { message: 'remote unavailable', reason })
+  }
+})

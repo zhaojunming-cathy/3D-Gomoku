@@ -1,3 +1,4 @@
+import { fixed, model, part } from './models'
 import * as T from 'three'
 import { V, TAU, group, mesh, orb, rod, bake, lit, rng, curve, clamp } from './art'
 const { cos, sin } = Math
@@ -76,7 +77,7 @@ function karst(parent: T.Object3D, rad: number, seed: number, trees: boolean) {
     }
   }
 }
-export function ridges(scene: T.Scene, props: T.Group) {
+export function ridges(scene: T.Scene) {
   const r = rng(529),
     horizons = group(scene),
     allWater = group(scene)
@@ -107,12 +108,14 @@ export function ridges(scene: T.Scene, props: T.Group) {
       )
       karst(b, rad * (k === 0 ? 1 : r() * 0.37 + 0.29), 1447 + j * 51 + k * 2, k === 0 || r() > 0.83)
     }
-    if (j % 6 === 0) {
-      const pav = props.getObjectByName('Pavilion')!.clone() as T.Group
-      pav.scale.setScalar(rad * 0.27)
+    if (j === 12 || j === 24) {
+      const pav = fixed('garden', 'HorizonPavilion')
+      pav.scale.setScalar(rad * 0.154)
       pav.position.set(x, h + 0.21, z)
       cluster.add(pav)
-      bake(pav, false)
+      pav.traverse((o) => {
+        o.castShadow = false
+      })
     }
     if (j % 2 === 0) {
       const radius = rad * 1.03
@@ -184,26 +187,14 @@ export function ridges(scene: T.Scene, props: T.Group) {
   scene.add(drops)
   const tmp = new T.Object3D()
   // Three pairs of distant soaring birds follow gentle ellipses above the clouds.
-  const birds = Array.from({ length: 6 }, (_, j) => {
-    const bird = group(scene)
-    const wings = [-1, 1].map((s) => {
-      const g = group(bird)
-      const path = new T.Shape()
-      path.moveTo(0, 0)
-      path.quadraticCurveTo(0.56 * s, 0.3, 1.24 * s, -0.12)
-      path.lineTo(0.43 * s, 0.016)
-      path.lineTo(0, -0.098)
-      mesh(
-        g,
-        new T.ShapeGeometry(path, 5),
-        new T.MeshBasicMaterial({ side: T.DoubleSide, color: '#314950' }),
-      )
-      return g
-    })
-    bird.scale.setScalar(0.39 + j * 0.057)
+  const birds = Array.from({ length: 6 }, () => {
+    const bird = model('visitors', 'Flight')
+    scene.add(bird)
+    bird.traverse((o) => (o.castShadow = false))
+    const wings = ['L', 'R'].map((s) => part(bird, 'FlightWing' + s))
     return { bird, wings }
   })
-  return (t: number) => {
+  return (t: number, cam: T.Vector3, magic: number) => {
     water.forEach(({ x, y, z, w }, i) => {
       for (let j = 0; j < 3; j++) {
         const f = (i * 0.557 + t * 0.26 + j * 0.33) % 1
@@ -219,8 +210,14 @@ export function ridges(scene: T.Scene, props: T.Group) {
       const a = t * 0.052 + j * 0.075 + Math.floor(j / 2) * 2.04
       const d = 23 + sin(j * 17) * 2.38
       bird.position.set(d * sin(a), 1.8 + 2.2 * cos(t * 0.45 + j), -d * cos(a))
-      bird.rotation.y = -a
-      wings.forEach((w, k) => (w.rotation.z = (k ? 1 : -1) * sin(t * 3.36 + j) * 0.37))
+      // A near flock should not cross the summons on a tall display.
+      const distance = bird.position.distanceTo(cam)
+      const size =
+        clamp((distance - 1.3) / 4) * (1 - magic * clamp((cam.length() * 0.87 - distance) / 8))
+      bird.visible = size > 0.001
+      bird.scale.setScalar((0.559 + j * 0.04) * size)
+      bird.rotation.y = Math.PI * 0.5 - a
+      wings.forEach((w, k) => (w.rotation.z = (k ? 1 : -1) * sin(t * 2.68 + j) * 0.42))
     })
   }
 }

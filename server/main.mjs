@@ -49,13 +49,19 @@ const server = http.createServer(async (req, res) => {
     }
     const body = JSON.parse(input)
     if (!body || !validTurn(body)) return send(400, {})
-    if (busy || Date.now() < next) return send(429, {})
+    if (busy || Date.now() < next) return send(429, { reason: 'busy' })
     busy = true
     next = Date.now() + 1100
     try {
       send(200, await play(body, key))
-    } catch {
-      send(502, {})
+    } catch (err) {
+      const reason =
+        err.name === 'TimeoutError'
+          ? 'timeout'
+          : ['auth', 'balance', 'busy', 'invalid'].includes(err.reason)
+            ? err.reason
+            : 'unavailable'
+      send(502, { reason })
     } finally {
       busy = false
     }

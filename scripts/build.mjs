@@ -1,7 +1,9 @@
 import { build } from 'esbuild'
 import fs from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { packModel } from '../src/modelBytes.ts'
 const test = process.argv.includes('--test')
-const notices = ['three', 'lucide']
+const notices = ['three', 'lucide', 'fflate']
   .map((pkg) => fs.readFileSync('node_modules/' + pkg + '/LICENSE', 'utf8'))
   .join('\n')
 const html = fs
@@ -23,7 +25,18 @@ const result = await build({
   minify: true,
   bundle: true,
   define: { WORKER_CODE: JSON.stringify(worker.outputFiles[0].text), TEST_MODE: JSON.stringify(test) },
-  loader: { '.glb': 'binary', '.mp3': 'dataurl' },
+  plugins: [
+    {
+      name: 'embedded-models',
+      setup(bundler) {
+        bundler.onLoad({ filter: /\.glb$/ }, ({ path }) => ({
+          contents: gzipSync(packModel(fs.readFileSync(path)), { level: test ? 3 : 9 }),
+          loader: 'binary',
+        }))
+      },
+    },
+  ],
+  loader: { '.mp3': 'dataurl' },
   legalComments: 'inline',
 })
 const out = html

@@ -13,7 +13,8 @@ try {
   })
   page.on('pageerror', (e) => console.log(e.message))
   await page.goto(pathToFileURL(process.cwd() + '/dist/test.html').href)
-  await page.waitForFunction(() => window.rig != null, null, { timeout: 12000 })
+  await page.waitForFunction(() => window.rig != null, null, { timeout: 45000 })
+  await page.locator('#loading').waitFor({ state: 'hidden' })
   fs.mkdirSync('test-output', { recursive: true })
   for (let mode of process.argv.length > 2 ? process.argv.slice(2) : ['home', 'close', 'fox', 'top']) {
     await page.evaluate((m) => rig.preset(m, undefined, 0), mode)
