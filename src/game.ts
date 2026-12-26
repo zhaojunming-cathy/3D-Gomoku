@@ -1,0 +1,495 @@
+import * as T from 'three'
+import { V } from './art'
+import {
+  demo,
+  rivalDemo,
+  turn,
+  type Side,
+  type Line,
+  lines,
+  id,
+  readBoard,
+  threat,
+  through,
+  winner,
+  xOf,
+  zOf,
+} from './rules.ts'
+import { candidates } from './ai.ts'
+import { Spirits, type Stone, accent } from './spirits'
+import { Fox } from './fox'
+import { Magic } from './effects'
+import { CameraRig } from './view'
+import { Sound } from './audio'
+export type Mode = 'game' | 'intro' | 'rival' | 'pair'
+type Saved = { mode: Mode; moves: number[] }
+export const asPoint = (i: number) => (i >= 0 ? new V(xOf(i), 0, zOf(i)) : new V())
+export class Match {
+  fox: Fox
+  fx: Magic
+  team: Spirits
+  audio = new Sound()
+  rig: CameraRig
+  t = 0
+  hover = -1
+  difficulty = 1
+  board = readBoard([])
+  moves: number[] = []
+  mode: Mode = 'game'
+  phase: 'ready' | 'flying' | 'thinking' | 'win' | 'draw' = 'ready'
+  flying?: Stone
+  win?: Line
+  ended = -1
+  endT = -1
+  winner = 0
+  cue = -1
+  cueEnd = -1
+  thinkUntil = 0
+  intent = -1
+  saved?: Saved
+  speech = ''
+  speechUntil = 0
+  message = ''
+  cinema = true
+  directing = false
+  frozen = false
+  reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  online = false
+  remote = false
+  networkInfo = ''
+  aiWords = ''
+  requestId = 0
+  worker?: Worker
+  abort?: AbortController
+  lastTouch = -10
+  difficultyNames = ['初识', '切磋', '高手']
+  change = () => {}
+  constructor(scene: T.Scene, rig: CameraRig) {
+    this.fox = new Fox(scene)
+    this.fx = new Magic(scene)
+    this.team = new Spirits(scene)
+    this.rig = rig
+    this.cinema = !this.reduced
+  }
+  get demo() {
+    return this.mode === 'intro' || this.mode === 'rival'
+  }
+  get base() {
+    return this.mode === 'intro' ? demo.length : this.mode === 'rival' ? rivalDemo.length : 0
+  }
+  get next() {
+    return turn(this.moves)
+  }
+  get last() {
+    return this.moves.at(-1) ?? -1
+  }
+  get hint() {
+    if (this.phase !== 'ready' || this.mode !== 'intro') return -1
+    if (this.moves.length === demo.length) return id(2, 0)
+    if (this.moves.length !== demo.length + 2) return -1
+    const i = through(this.board, this.moves.at(-2)!).find((l) => l.ids.length === 4 && l.open.length)
+    return i?.open[0] ?? -1
+  }
+  get endedGame() {
+    return this.phase === 'win' || this.phase === 'draw'
+  }
+  get playingMovie() {
+    return this.phase === 'win' && this.endT < 5.9
+  }
+  get focus() {
+    return asPoint(this.win ? this.win.ids[Math.floor(this.win.ids.length / 2)] : this.last)
+  }
+  say(text: string, seconds = 3.1) {
+    this.speech = text
+    this.speechUntil = this.t + seconds
+    this.change()
+  }
+  begin(mode: Mode, game?: number[]) {
+    if (!this.demo && (mode === 'intro' || mode === 'rival') && this.moves.length && !this.endedGame) {
+      const copy = this.moves.slice()
+      if (this.mode === 'game' && copy.length % 2) copy.pop()
+      this.saved = { mode: this.mode, moves: copy }
+    } else if (mode === 'game' || mode === 'pair') this.saved = undefined
+    this.mode = mode
+    this.reset(game ?? (mode === 'intro' ? demo : mode === 'rival' ? rivalDemo : []))
+    this.rig.preset('home', new V(), this.reduced ? 0 : 0.72)
+    this.say(
+      mode === 'intro'
+        ? '敢再靠近一步吗？'
+        : mode === 'rival'
+          ? '我有两条路，你能守住吗？'
+          : mode === 'pair'
+            ? '这次我来观棋。黑方请先。'
+            : '我叫阿栗。你执黑，先请。',
+      4.2,
+    )
+  }
+  back() {
+    const save = this.saved
+    if (save) this.begin(save.mode, save.moves)
+  }
+  reset(moves: number[]) {
+    if (this.frozen) this.toggleFreeze()
+    this.requestId++
+    this.worker?.terminate()
+    this.worker = undefined
+    this.abort?.abort()
+    this.abort = undefined
+    this.remote = false
+    this.networkInfo = ''
+    this.aiWords = ''
+    this.audio.cancel()
+    this.phase = 'ready'
+    this.win = undefined
+    this.ended = -1
+    this.endT = -1
+    this.winner = 0
+    this.flying = undefined
+    this.hover = -1
+    this.directing = false
+    this.fox.thinking = false
+    this.fox.dizzy = this.fox.action = this.fox.happy = this.fox.worried = this.fox.tapped = -20
+    this.speech = ''
+    this.message = ''
+    this.cue = -1
+    this.intent = -1
+    this.speechUntil = 0
+    this.moves = moves.slice()
+    this.board = readBoard(moves)
+    this.team.clear()
+    this.fx.reset()
+    moves.forEach((i, k) => this.team.add(i, ((k % 2) + 1) as Side))
+    this.fx.connect(lines(this.board), this.team)
+    this.change()
+  }
+  undo() {
+    if (this.moves.length <= this.base) return
+    const n = this.mode === 'pair' ? 1 : this.moves.length % 2 ? 1 : 2
+    const wasEnd = this.endedGame
+    this.reset(this.moves.slice(0, Math.max(this.base, this.moves.length - n)))
+    if (wasEnd) this.rig.preset('home')
+    this.audio.tone(356, 0.47, 0.11, 0, 794)
+    this.say('再想一步。', 1.3)
+  }
+  tapFox() {
+    this.fox.tapped = this.t
+    this.audio.chatter(true)
+    const phrases = ['耳朵也会痒呀。', '嘘，我在听棋子说话。', '你在看我，还是在看棋？']
+    this.say(phrases[Math.floor(Math.random() * phrases.length)], 2.2)
+  }
+  tap(i: number) {
+    if (i < 0 || i >= 225 || this.phase !== 'ready') return
+    if (this.board[i]) {
+      this.cue = i
+      this.cueEnd = this.t + 1.2
+      const s = this.team.list.find((s) => s.i === i)!
+      s.wave = this.t
+      this.audio.chatter(s.side === 2)
+      // A touch propagates through the connected group once, in distance order.
+      const seen = new Set([s.i]),
+        queue = [s]
+      const notes = [293.66, 329.63, 369.99, 440, 493.88]
+      for (let k = 0; k < queue.length; k++) {
+        const current = queue[k]
+        const delay = Math.min(k, 9) * 0.126
+        current.wave = this.t + delay
+        if (k < 5 && s.linked.length) this.audio.pluck(notes[k] * (s.side === 1 ? 1 : 1.5), delay, 0.074)
+        for (const index of current.linked)
+          if (!seen.has(index)) {
+            seen.add(index)
+            queue.push(this.team.list.find((f) => f.i === index)!)
+          }
+      }
+      this.fx.burst(asPoint(i).setY(0.75), accent[s.side], 12, 0.51)
+      if (this.t - this.lastTouch < 0.38 && this.lastTapped === i) this.rig.preset('close', asPoint(i))
+      this.lastTouch = this.t
+      this.lastTapped = i
+      return
+    }
+    this.launch(i)
+  }
+  lastTapped = -1
+  launch(i: number) {
+    if (this.board[i] || i < 0 || i >= 225) return
+    const s = this.next
+    this.moves.push(i)
+    this.phase = 'flying'
+    this.hover = -1
+    this.fox.thinking = false
+    this.flying = this.team.add(i, s, true)
+    this.cue = i
+    this.cueEnd = this.t + 1.73
+    if (s === 2) this.fox.action = this.t
+    this.change()
+  }
+  arrive(stone: Stone) {
+    const { i, side } = stone
+    const busted = lines(this.board).filter(
+      (l) => l.side !== side && l.ids.length >= 3 && l.open.includes(i),
+    )
+    this.board[i] = side
+    stone.landed = true
+    stone.inFlight = false
+    this.flying = undefined
+    const all = lines(this.board)
+    this.fx.land(i, this.t, side)
+    this.fx.connect(all, this.team)
+    if (busted.length) {
+      this.fx.guardAt = this.t
+      this.fx.barrier.position.copy(asPoint(i))
+    }
+    for (const l of busted) {
+      for (const j of l.ids) {
+        const s = this.team.list.find((s) => s.i === j)!
+        s.whacked = this.t
+        this.fx.burst(s.point.clone().setY(0.48), accent[s.side], 8, 0.8)
+      }
+    }
+    const self = all.filter((l) => l.ids.includes(i)).sort((a, b) => threat(b) - threat(a))[0]
+    const n = self && threat(self) ? self.ids.length : 1
+    this.audio.land(side, n, busted.length > 0)
+    if (self && n >= 2)
+      self.ids.forEach((j, k) => {
+        this.team.list.find((s) => s.i === j)!.wave = this.t + 0.096 * k
+      })
+    this.message = busted.length
+      ? '破势'
+      : n === 4
+        ? self.open.length === 2
+          ? '活四'
+          : '冲四'
+        : n === 3
+          ? self.open.length === 2
+            ? '活三'
+            : '眠三'
+          : n === 2
+            ? '相连'
+            : ''
+    const victory = winner(this.board, i)
+    if (victory) {
+      this.victory(victory)
+      return
+    }
+    if (this.moves.length === 225) {
+      this.phase = 'draw'
+      this.say('平分秋色。')
+      return
+    }
+    if (side === 1) {
+      if (n >= 3 || busted.some((l) => l.ids.length === 4)) this.fox.worried = this.t
+      this.say(
+        n === 4
+          ? self.open.length === 2
+            ? '两头都空着，我只能守一边！'
+            : '我可看见那个空位了。'
+          : busted.length
+            ? '竟然被你拦住了。'
+            : n === 3
+              ? '三只了？得想想办法。'
+              : '',
+        2.4,
+      )
+    } else {
+      this.fox.happy = n >= 3 || busted.length ? this.t : -10
+      this.say(
+        this.aiWords ||
+          (busted.length
+            ? this.mode === 'intro' && this.hintAfterBlock()
+              ? '糟了，另一头还空着！'
+              : '这条路，我守住了！'
+            : n === 4
+              ? '再走一步，凤凰就要醒了。'
+              : n === 3
+                ? '小玉兔们，靠拢！'
+                : ''),
+        2.54,
+      )
+      this.aiWords = ''
+    }
+    if (this.mode !== 'pair' && side === 1) this.think()
+    else {
+      this.phase = 'ready'
+      this.change()
+    }
+  }
+  hintAfterBlock() {
+    return through(this.board, this.moves.at(-2)!).some((l) => l.ids.length === 4 && l.open.length)
+  }
+  async search() {
+    const fallback = () => candidates(this.board, 1)
+    let url = ''
+    try {
+      url = URL.createObjectURL(new Blob([WORKER_CODE], { type: 'text/javascript' }))
+      const worker = (this.worker = new Worker(url))
+      return await new Promise<ReturnType<typeof candidates>>((resolve) => {
+        const finish = (result: ReturnType<typeof candidates>) => {
+          clearTimeout(timer)
+          worker.terminate()
+          if (this.worker === worker) this.worker = undefined
+          resolve(result.length ? result : fallback())
+        }
+        const timer = window.setTimeout(() => finish([]), 1800)
+        worker.onmessage = (e) => finish(e.data)
+        worker.onerror = () => finish([])
+        worker.postMessage(this.board)
+      })
+    } catch {
+      return fallback()
+    } finally {
+      if (url) URL.revokeObjectURL(url)
+    }
+  }
+  async think() {
+    this.phase = 'thinking'
+    this.fox.thinking = true
+    this.thinkUntil = this.t + 1.06 + Math.random() * 0.45
+    this.intent = -1
+    this.change()
+    const level = this.demo ? 1 : this.difficulty
+    const seq = ++this.requestId
+    const moves = level === 2 ? await this.search() : candidates(this.board, level)
+    if (seq !== this.requestId) return
+    if (!moves.length) {
+      this.phase = 'draw'
+      this.change()
+      return
+    }
+    const pick =
+      level === 0
+        ? Math.floor(Math.random() * moves.length)
+        : level === 1 && moves.length > 1 && Math.random() < 0.18
+          ? 1
+          : 0
+    this.intent = moves[pick].i
+    if (this.online && !this.demo) {
+      const ctrl = (this.abort = new AbortController())
+      const timeout = setTimeout(() => ctrl.abort(), 5200)
+      this.remote = true
+      try {
+        const response = await fetch('/api/move', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ moves: this.moves, choices: moves.map((m) => m.i) }),
+          signal: ctrl.signal,
+        })
+        if (!response.ok) throw Error('remote')
+        const reply = await response.json()
+        if (this.abort !== ctrl) return
+        if (!moves.some((m) => m.i === reply.i)) throw Error('illegal')
+        this.intent = reply.i
+        this.aiWords = String(reply.text || '').slice(0, 28)
+        this.networkInfo = 'DeepSeek'
+      } catch {
+        if (this.abort === ctrl) this.networkInfo = '本手使用本地 AI'
+      } finally {
+        clearTimeout(timeout)
+        if (this.abort === ctrl) {
+          this.remote = false
+          this.abort = undefined
+          this.change()
+        }
+      }
+    }
+  }
+  victory(line: Line) {
+    this.phase = 'win'
+    this.ended = this.t
+    this.endT = 0
+    this.win = line
+    this.winner = line.side
+    this.directing = this.cinema
+    this.fox.thinking = false
+    this.speech = ''
+    if (line.side === 1) {
+      this.fox.worried = this.t
+      this.fox.dizzy = this.t + 2.29
+    } else this.fox.happy = this.t
+    this.audio.win()
+    if (this.directing) this.rig.go(-0.22, 29, 12.1 * this.rig.factor, this.focus.setY(0.83), 0.98)
+    this.change()
+  }
+  replay() {
+    if (!this.win) return
+    this.fx.particles = []
+    this.audio.cancel()
+    this.victory(this.win)
+  }
+  toggleFreeze() {
+    if (!this.playingMovie) return
+    this.audio.frozen = this.frozen = !this.frozen
+    if (this.frozen) {
+      this.directing = false
+      this.rig.free()
+      this.audio.music.pause()
+      void this.audio.ctx?.suspend()
+    } else this.audio.unlock()
+    this.change()
+  }
+  skip() {
+    if (this.frozen) this.toggleFreeze()
+    this.audio.cancel()
+    this.ended = this.t - 6.12
+    this.endT = 6.12
+    this.directing = false
+    this.fx.particles = []
+    this.rig.preset('home', new V(), 0.31)
+    this.change()
+  }
+  update(dt: number) {
+    if (this.frozen) {
+      this.rig.update(dt)
+      return
+    }
+    this.t += dt
+    const t = this.t
+    if (this.cueEnd < t) this.cue = -1
+    if (this.speech && t > this.speechUntil) {
+      this.speech = ''
+      this.change()
+    }
+    if (this.phase === 'thinking' && this.intent >= 0 && !this.remote && t >= this.thinkUntil)
+      this.launch(this.intent)
+    if (this.flying && this.flying.age + dt >= (this.flying.side === 1 ? 0.52 : 0.64))
+      this.arrive(this.flying)
+    if (this.phase === 'win') {
+      const old = this.endT
+      this.endT = t - this.ended
+      if (this.directing) {
+        if (old < 1 && this.endT >= 1)
+          this.rig.go(0.34, 29, 28.1 * this.rig.factor, new V(0, 2, 0), 1.32)
+        if (old < 2.32 && this.endT >= 2.32)
+          this.rig.go(-0.41, 34, 29.6 * this.rig.factor, new V(0, 2, 0), 2.48)
+        if (old < 4.8 && this.endT >= 4.8) this.rig.preset('home', new V(), 1.12)
+      }
+      if (old < 5.9 && this.endT >= 5.9) {
+        this.directing = false
+        this.change()
+      }
+    }
+    this.rig.update(dt)
+    const watch = asPoint(
+      this.hover >= 0
+        ? this.hover
+        : this.phase === 'thinking' && this.intent >= 0
+          ? this.intent
+          : this.last,
+    )
+    if (this.phase === 'win' && this.endT > 1 && this.endT < 5.33)
+      watch.copy(this.winner === 1 ? this.fx.dragon.head.position : this.fx.phoenix.root.position)
+    if (this.phase === 'ready' && this.t - this.fox.tapped < 1.47) watch.copy(this.rig.camera.position)
+    this.fox.update(t, dt, watch)
+    const wins = this.win?.ids ?? []
+    this.team.update(t, this.rig.camera.position, this.hover, this.cue, wins, this.endT, this.winner, dt)
+    this.fx.update(
+      t,
+      dt,
+      this.team,
+      this.phase === 'ready' ? this.hover : -1,
+      this.hint,
+      this.flying ? (this.moves.at(-2) ?? -1) : this.last,
+      wins,
+      this.endT,
+      this.winner,
+    )
+  }
+}

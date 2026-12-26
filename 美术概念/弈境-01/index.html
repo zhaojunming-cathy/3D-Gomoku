@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>弈境 · 五子棋美术对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#101817;color:#f7ebce;font:15px/1.6 system-ui,"PingFang SC",sans-serif}
+main{width:min(96vw,calc((100svh - 158px)*1.777),1672px);min-width:min(96vw,650px);padding:14px 0}
+header,footer,nav,.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header,footer{justify-content:space-between;gap:10px}
+h1{font:600 26px/1.2 "Songti SC",serif;margin:0;letter-spacing:.14em}
+small{font:13px system-ui;color:#b1c4ba;letter-spacing:.08em}
+button{border:1px solid transparent;padding:7px 12px;font:inherit;color:#d2dad4;background:transparent;cursor:pointer;border-radius:6px}
+button:hover{background:#24342f}
+button[aria-pressed=true]{background:#efd6a0;color:#2e281d}
+#mode{border-color:#677b71;color:#f7ebce}
+#mode[aria-pressed=true]{background:#263d36}
+figure{position:relative;margin:13px 0;aspect-ratio:1672/941;overflow:hidden;border-radius:10px;background:#20312a}
+img,canvas{position:absolute;inset:0;width:100%;height:100%}
+p{margin:0;font-size:14px;color:#c1d1c9}
+@media(max-width:850px){main{width:96vw}button{padding:6px 8px;font-size:13px}header,footer{justify-content:center}h1{width:100%;text-align:center}nav{justify-content:center}p{text-align:center}}
+</style>
+<main>
+<header><h1>弈境 <small>五子棋 · 美术对照</small></h1>
+<nav aria-label="场景"><button>A 云上仙山</button><button>B 森林棋语</button><button>C 月下弈境</button><button>D 龙凤对弈</button></nav>
+<button id="mode"></button></header>
+<figure><img alt=""><canvas width="3344" height="1882" aria-label="15 路棋盘示意"></canvas></figure>
+<footer><div class="tools"><button>中盘</button><button>活三</button><button>冲四</button><button>破势</button><button>活四</button><button>五连</button></div><p aria-live="polite"></p></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const scenes=all('nav button'),steps=all('.tools button'),mode=$('#mode'),img=$('img'),canvas=$('canvas'),c=canvas.getContext('2d')
+const layouts=[
+ [478,1154,127,445,1190,776,'#f6dfab','#ebbd73'],
+ [473,1191,67,457,1212,812,'#ffcf8c','#df9652'],
+ [468,1199,84,445,1226,793,'#f5cfae','#cd906c'],
+ [504,1164,150,449,1221,787,'#ffce8b','#d78949']
+]
+const notes=['看黑白棋子的轮廓和最后一手的朱砂点。','三子轻亮，保留两端的空位。','白棋已封左端，右端仍有威胁。','白棋堵住右端，四子连线消散。','两端都能成五，冷光贯穿四子。','白棋封住左端，黑棋从右端连成五子。']
+let scene=0,stage=0,original=true
+function point(x,y){
+ const [l,r,t,L,R,b]=layouts[scene],v=(y+.4)/14.8,u=(x+.4)/14.8
+ return [l+(L-l)*v+((r-l)*(1-v)+(R-L)*v)*u,t+(b-t)*v]
+}
+function path(pts,fill,stroke,width=1){
+ c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))
+ if(fill){c.closePath();c.fillStyle=fill;c.fill()}
+ if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}
+}
+function disc(x,y,r,color){
+ c.fillStyle=color;c.beginPath();c.ellipse(x,y,r,r*.94,0,0,Math.PI*2);c.fill()
+}
+function board(){
+ c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,1672,941)
+ const [l,r,t,L,R,b,a,z]=layouts[scene]
+ const bg=c.createLinearGradient(l,t,R,b)
+ bg.addColorStop(0,z);bg.addColorStop(.35,a);bg.addColorStop(.72,a);bg.addColorStop(1,z)
+ c.save()
+ path([[l,t],[r,t],[R,b],[L,b]],bg,'#8c501c',2)
+ c.clip()
+ for(let j=0;j<850;j++){
+  const y=t+j*.93,s=Math.sin(j*674)*90
+  path([[410,y],[792+s,y+Math.sin(j*.1)*2],[1260,y-1]],null,'rgba(105,51,9,'+(.026+.022*Math.sin(j*34))+')',1.3)
+ }
+ c.restore()
+ for(let i=0;i<15;i++){
+  path([point(0,i),point(14,i)],null,'#663c23',1.9)
+  path([point(i,0),point(i,14)],null,'#663c23',1.9)
+ }
+ for(const xy of [[3,3],[11,3],[7,7],[3,11],[11,11]])disc(...point(...xy),4.8,'#58341e')
+ const moves=[[7,7],[7,6],[6,7],[6,8],[5,6],[8,8],[8,5],[9,6],[9,9],[5,9],[8,7],[6,5],[9,7],[5,7],[10,7]]
+ const blocked=stage===2||stage===3
+ if(blocked){moves[11]=[5,7];moves[13]=[10,7]}
+ const end=[9,11,13,14,13,15][stage]
+ for(let i=0;i<end;i++){
+  const [X,Y]=moves[i], [x,y]=point(X,Y),s=(point(X+1,Y)[0]-x)*.446
+  c.save();c.shadowColor='#461d07aa';c.shadowOffsetY=10;c.shadowOffsetX=4;c.shadowBlur=12
+  disc(x,y+1,s,i%2?'#b69d88':'#0d0b10');c.restore()
+  const g=c.createRadialGradient(x-s*.41,y-s*.53,1,x,y,s)
+  const colors=i%2?['#fff','#fffdf7','#f8f1e9','#dfcabc']:['#a6a4ad','#484753','#292934','#0a0b12']
+  colors.forEach((v,k)=>g.addColorStop([0,.18,.54,1][k],v))
+  disc(x,y-1,s*.99,g)
+  if(i===end-1&&(stage===0||stage===3))disc(x,y,4.5,'#e5472c')
+ }
+ if(stage&&stage!==3){
+  c.save();c.shadowBlur=24;c.shadowColor=(stage===2||stage===4)?'#00ebff':'#ff9b08'
+  const col=(stage===2||stage===4)?'#95ffff':'#ffe28a'
+  if(stage===5)for(let j=6;j<=10;j++){
+   const [x,y]=point(j,7)
+   c.beginPath();c.ellipse(x,y,(point(j+1,7)[0]-x)*.48,(b-t)/30,0,0,Math.PI*2)
+   c.lineWidth=3;c.strokeStyle=col;c.stroke()
+  }
+  const line=[point(6,7),point(stage===5?10:stage===1?8:9,7)]
+  c.globalAlpha=stage===1?.42:1
+  path(line,null,col,stage===1?2:5);path(line,null,'white',1.7);c.restore()
+ }
+}
+function show(){
+ const name=scenes[scene].textContent
+ img.alt=name+' · 美术概念图'
+ const file=name.replace(' ','-')+'.png'
+ if(img.getAttribute('src')!==file)img.src=file
+ scenes.forEach((b,i)=>b.setAttribute('aria-pressed',i===scene))
+ steps.forEach((b,i)=>b.setAttribute('aria-pressed',!original&&stage===i))
+ mode.textContent=original?'叠加 15 路棋盘':'查看概念原图'
+ mode.setAttribute('aria-pressed',!original)
+ canvas.hidden=original
+ if(!original)board()
+ $('p').textContent=original?'← → 切换场景 · 按 1–6 对照棋势':'第 '+[9,11,13,14,13,15][stage]+' 手 · '+notes[stage]
+}
+scenes.forEach((b,i)=>b.onclick=()=>{scene=i;show()})
+steps.forEach((b,i)=>b.onclick=()=>{stage=i;original=false;show()})
+mode.onclick=()=>{original=!original;show()}
+onkeydown=e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){scene=(scene+(e.key==='ArrowRight'?1:3))%4;show()}
+ if(/^[1-6]$/.test(e.key))steps[+e.key-1].click()
+}
+show()
+</script>
+</html>

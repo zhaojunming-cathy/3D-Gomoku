@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+node_modules/
+*.blend1
+*.dat
+.DS_Store
+test-output/
+dist/test.html

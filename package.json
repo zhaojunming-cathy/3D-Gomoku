@@ -1,0 +1,27 @@
+{
+  "name": "yijing-spirit-gomoku",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "start": "node server/main.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "smoke": "node scripts/build.mjs --test && node tests/browser.mjs",
+    "release": "npm run build && node tests/release.mjs",
+    "reel": "node scripts/build.mjs --test && node scripts/record.mjs",
+    "check": "npm test && npm run smoke && npm run release"
+  },
+  "dependencies": {
+    "lucide": "0.468.0",
+    "three": "0.181.2"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@types/three": "0.181.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0",
+    "prettier": "^3.6.2",
+    "typescript": "5.9.3"
+  }
+}

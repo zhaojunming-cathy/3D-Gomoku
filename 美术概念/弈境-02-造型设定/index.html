@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>弈境 · 云庭造型图册</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f4ea;color:#163832;font:15px/1.7 system-ui,"PingFang SC",sans-serif}main{max-width:1510px;margin:auto;padding:30px 5vw 65px}h1,h2,h3{font-family:"Songti SC",serif;margin:0}h1{font-size:clamp(27px,3vw,46px);line-height:1.4;letter-spacing:.075em}header,nav,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:20px}header small{letter-spacing:.19em;color:#936039}i{display:inline-block;background:#bf4932;vertical-align:middle;color:#fff3dd;font:600 20px/1 "Songti SC",serif;font-style:normal;width:32px;padding:6px;border-radius:5px;margin-right:12px}nav{border-block:1px solid #c7c6ae;justify-content:flex-start;gap:6px;padding:11px 0;margin-bottom:22px}button,a{color:inherit;font:inherit;cursor:pointer;text-decoration:none}button{background:none;border:0;padding:0}nav button,dialog button,dialog a{padding:5px 15px;border-radius:30px}nav button[aria-pressed=true],nav button:hover{background:#163832;color:#fff8ea}section{display:grid;grid-template-columns:repeat(6,1fr);gap:28px 22px}article{grid-column:span 2}article.wide{grid-column:span 3}article button,article img{display:block;width:100%}article button{overflow:hidden;border-radius:10px;background:#f4dfca}article img{transition:transform .35s}article button:hover img{transform:scale(1.035)}h2{font-size:23px;letter-spacing:.052em}article small{font:italic 17px Georgia;color:#ac5535;padding-right:10px}article span{font-size:12px;color:#876546}.line{margin-top:11px}p{margin:3px 0 0;color:#5a675e;font-size:14px}footer{margin-top:38px;border-top:1px solid #c7c6ae;padding-top:20px}footer a{border-bottom:1px solid #697c6c}dialog{padding:0;border:none;max-width:100%;max-height:100%;width:100vw;height:100dvh;background:#112a26;color:#f4e9d4}dialog[open]{display:flex;flex-direction:column}dialog .line{margin:0;padding:12px 3vw}dialog p{color:#e0d8c8}dialog button,dialog a{background:#28413b}#zoom{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;cursor:zoom-in}#zoom img{height:100%;width:100%;object-fit:contain;min-height:0}#zoom.large{display:block;cursor:zoom-out}#zoom.large img{width:max(125vw,1450px);height:auto}body:has(dialog[open]){overflow:hidden}
+@media(max-width:970px){article{grid-column:span 3}}@media(max-width:650px){article,article.wide{grid-column:span 6}nav button,dialog button,dialog a{padding:4px 10px;font-size:14px}header{gap:3px}h2{font-size:20px}section{gap:18px}dialog .line{gap:6px}dialog p{font-size:13px}}
+</style>
+<main><header><h1><i>弈境</i>云庭造型图册</h1><small>第一稿　／　十四张设定与动作原画</small></header>
+<nav></nav><section></section>
+<footer><span>造型探索 · 棋盘与比例以建模说明为准</span><a href="建模说明.md">建模说明与参考</a><a href="生成提示词.md">生成提示词</a></footer></main>
+<dialog><div class="line"><h2></h2><div><a target="_blank" rel="noopener">原图 ↗</a> <button id="exit">关闭 ×</button></div></div><div id="zoom"><img></div><div class="line"><button id="prev">← 上一张</button><p></p><button id="next">下一张 →</button></div></dialog>
+<script>
+const names=["01-墨团","02-团雪","03-阿绯","04-听岚","05-云庭草木","06-棋具","07-玄澜","08-曦羽","09-松风亭","10-云屿","11-山间来客","12-牵手与破势","13-墨团唤龙","14-团雪引凤"]
+const descriptions=[
+['棋灵','黑棋','尖耳、青色水滴和一圈金边。准备扑出时，两只爪子先贴地。'],
+['棋灵','白棋','玉白瓷釉配朱色月牙。受到惊吓时竖起耳朵，挡住对手时稳稳站开。'],
+['人物与动物','执白棋友','托腮算棋，得意时亮出掌心的白子，失算时耳朵比嘴巴先泄密。'],
+['人物与动物','执黑棋师','随身带着漆盒的制棋人。手里的小石子落到盘上才会醒来。'],
+['器物与草木','松、杏与地被','横向伸展的松针与圆簇杏花，给棋盘两侧留下不同的轮廓。'],
+['器物与草木','棋盘与双罐','枫木面板、玉色漆框、黄铜护角与四只云脚可以分别制作。'],
+['守护兽','墨龙','墨团的水滴化作龙额上的光。腹鳞和背鬃随长躯一节节起伏。'],
+['守护兽','白凤','团雪的朱月移到凤冠下。五束尾羽依次展开，呼应五颗棋子。'],
+['器物与草木','建筑与灯饰','六角亭、石灯、灯笼与风铃。风来时，先听见檐下的铜管。'],
+['器物与草木','浮岛地形','中央留给棋盘，水从一侧跌入云海。低机位能看到悬伸的树根。'],
+['人物与动物','鹤、花栗鼠与蝶','远处的鹤起飞，棋罐边的小家伙抱紧松子，蝴蝶随花瓣散开。'],
+['棋灵','连子动作','三子交换眼神，四子牵手蓄力。被堵住的一端先松手，接着向后翻倒。'],
+['五连演出','黑棋获胜','五枚额印同时腾起，墨龙从连线后掠过。团雪被浪头轻轻掀回棋罐。'],
+['五连演出','白棋获胜','五道暖光展开凤尾，振翅卷起飞羽。墨团在风中打着转飞出去。']]
+const $=s=>document.querySelector(s),d=$('dialog'),z=$('#zoom'),order=[12,13,0,1,11,2,3,10,6,7,5,4,8,9]
+let list=order,current=0
+const path=i=>'原图/'+names[i]+'.png'
+const title=i=>names[i].slice(3)
+function render(tag){
+ list=order.filter(i=>tag==='全部'||descriptions[i][0]===tag)
+ $('section').replaceChildren()
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.textContent===tag)
+ for(const i of list){
+ const [cat,label,copy]=descriptions[i],a=document.createElement('article')
+ if(i>=12||list.length===2)a.className='wide'
+ a.innerHTML='<button><img alt="'+title(i)+'" src="'+path(i)+'"></button><div class="line"><h2><small>'+names[i].slice(0,2)+'</small>'+title(i)+'</h2><span>'+label+'</span></div><p>'+copy+'</p>'
+ a.firstChild.onclick=()=>openImage(i)
+ $('section').append(a)
+ }
+}
+function openImage(i){
+ current=i;z.classList.remove('large');$('#zoom img').src=path(i);$('#zoom img').alt=title(i)
+ $('dialog h2').textContent=title(i)+' · '+descriptions[i][1];$('dialog p').textContent=descriptions[i][2];$('dialog a').href=path(i)
+ if(!d.open)d.showModal()
+}
+for(const tag of ['全部','棋灵','人物与动物','守护兽','器物与草木','五连演出']){
+ const b=document.createElement('button');b.textContent=tag;b.onclick=()=>render(tag);$('nav').append(b)
+}
+const go=k=>openImage(list[(list.indexOf(current)+k+list.length)%list.length])
+$('#exit').onclick=()=>d.close();$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1)
+z.onclick=()=>{z.classList.toggle('large');z.scrollTo((z.scrollWidth-z.clientWidth)/2,(z.scrollHeight-z.clientHeight)/2)}
+onkeydown=e=>{if(d.open&&['ArrowLeft','ArrowRight'].includes(e.key))go(e.key==='ArrowLeft'?-1:1)}
+render('全部')
+</script></html>
