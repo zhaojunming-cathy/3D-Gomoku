@@ -88,7 +88,7 @@ try {
   await click(a, 'quit')
   const storage = await a.evaluate(() => JSON.stringify(localStorage))
   await click(a, 'friends')
-  assert.equal(await a.locator('#friendTip').innerText(), '选好棋色，把邀请链接发给好友。')
+  assert.equal(await a.locator('#friendTip').innerText(), '选好棋色，生成 8 位房间码和邀请链接。')
   assert.equal(await a.locator('#peerPrivacy').count(), 0)
   await shot(a, 'host')
   await click(a, 'manualLink')

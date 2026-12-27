@@ -1,3 +1,4 @@
+import { platform } from './platform'
 import { put, attribute } from './language'
 import type { Hall } from './hall'
 import { $, by, button, notice, plate } from './ui'
@@ -13,7 +14,8 @@ const input = () => $<HTMLTextAreaElement>('#friendInput')
 const output = () => $<HTMLTextAreaElement>('#friendOutput')
 const base = publicBase(new URL(location.href), SHARE_BASE)
 const publicPage = publicBase(new URL(location.href), '') !== ''
-const resumeKey = 'yijing_friend_return'
+const resumeKey = () => (platform.rooms ? 'yijing_portal_return' : 'yijing_friend_return')
+const parseRoom = (value: string) => (platform.rooms ? platform.rooms.parse(value) : roomId(value))
 type Saved = {
   time: number
   room: RoomResume
@@ -28,6 +30,18 @@ export class Friends {
   private code = ''
   private shareText = ''
   private attempt = 0
+  private instant = false
+  private published = false
+  opponent = ''
+  get names() {
+    if (!platform.rooms) return ''
+    return [platform.rooms.username, this.opponent].filter(Boolean).join(' · ')
+  }
+  private withdraw() {
+    if (this.published) platform.rooms?.leave()
+    this.published = false
+    this.opponent = ''
+  }
   private link?: PeerLink | RoomLink
   private interrupted = false
   private message = ''
@@ -72,6 +86,10 @@ export class Friends {
       }
     }
     output().onclick = () => output().select()
+    output().onblur = () => {
+      output().value = this.shareText
+      output().hidden = !this.shareText
+    }
     by('peerYes').onclick = () => this.respond(true)
     by('peerNo').onclick = () => this.respond(false)
     by('resign').onclick = () => {
@@ -84,7 +102,7 @@ export class Friends {
       if (this.connected && this.link instanceof RoomLink && this.round && !this.round.finished) {
         try {
           const data: Saved = { time: Date.now(), room: this.link.snapshot(), round: this.round }
-          sessionStorage.setItem(resumeKey, JSON.stringify(data))
+          sessionStorage.setItem(resumeKey(), JSON.stringify(data))
           this.link.close(true)
           this.connected = false
           this.link = undefined
@@ -94,6 +112,27 @@ export class Friends {
       if (this.connected) this.link?.fail()
       else if (this.link) this.link.fail('原连接已关闭，请重新交换邀请。')
     })
+    if (platform.rooms) {
+      const rooms = platform.rooms
+      const receive = (code: string) => {
+        if (!/^\d{8}$/.test(code)) return
+        if (this.hall.adBusy || this.hall.pending || !by('collection').hidden) return
+        if (this.link instanceof RoomLink && this.link.id === code) return
+        if (this.hall.active || this.link) {
+          hall.confirm('离开当前对局并打开好友邀请？', '加入对局', () => {
+            hall.home()
+            this.open(code)
+          })
+        } else this.open(code)
+      }
+      rooms.listen(receive)
+      if (rooms.initial && /^\d{8}$/.test(rooms.initial)) receive(rooms.initial)
+      else if (rooms.instant) {
+        this.open()
+        this.instant = true
+      } else this.recover()
+      return
+    }
     const incoming = () => {
       const match = /^#(invite|room)=(.*)$/.exec(location.hash)
       if (!match) return false
@@ -116,12 +155,13 @@ export class Friends {
   private recover() {
     if (this.link || this.hall.pending) return
     try {
-      const saved: Saved = JSON.parse(sessionStorage.getItem(resumeKey) || 'null')
-      sessionStorage.removeItem(resumeKey)
+      const saved: Saved = JSON.parse(sessionStorage.getItem(resumeKey()) || 'null')
+      sessionStorage.removeItem(resumeKey())
       if (
         !saved ||
         Date.now() - saved.time > 90000 ||
-        !roomId(saved.room.id) ||
+        parseRoom(saved.room.id) !== saved.room.id ||
+        !saved.room.id ||
         !/^[a-f0-9]{32}$/.test(saved.room.seat)
       )
         return
@@ -142,7 +182,7 @@ export class Friends {
     this.setup(code === undefined, !!code?.startsWith('YJ1-I-'))
     if (code !== undefined) {
       input().value = code
-      if (roomId(code)) {
+      if (parseRoom(code)) {
         by('friendTabs').hidden = by('incoming').hidden = by('manualLink').hidden = true
         by('peerReset').hidden = false
         put(by('friendTip'), '好友邀你下一局五子棋。')
@@ -175,7 +215,9 @@ export class Friends {
     by('friendSides').hidden = !host || !!resume || !supported
     by('peerReset').hidden = by('outgoing').hidden = by('shareRoom').hidden = true
     by('incoming').hidden = host || !supported
-    by('manualLink').hidden = !rtcSupported && !manual
+    by('manualLink').hidden = !!platform.rooms || (!rtcSupported && !manual)
+    by('roomPrivacy').hidden = !platform.rooms
+    by('copySignal').hidden = output().hidden = false
     put($('#manualLink span'), manual ? '一键联机' : '手动联机')
     put(
       by('friendTip'),
@@ -190,12 +232,14 @@ export class Friends {
               '。请把新邀请发给原来的好友。'
             : manual
               ? '选择你的棋色，把邀请发给好友，再填入好友发回的应答码。'
-              : '选好棋色，把邀请链接发给好友。'
+              : '选好棋色，生成 8 位房间码和邀请链接。'
           : manual
             ? '粘贴好友的邀请，生成应答码发回给对方。请保持此页面打开。'
             : '也可以直接打开好友发来的邀请链接。',
     )
     put(by('inLabel'), '好友的邀请')
+    input().inputMode = manual ? 'text' : 'numeric'
+    input().enterKeyHint = manual ? 'enter' : 'go'
     attribute(input(), 'placeholder', manual ? '粘贴邀请链接或邀请码' : '输入 8 位房间码或粘贴邀请链接')
     plate(
       by('peerAction'),
@@ -204,7 +248,7 @@ export class Friends {
           ? '生成续局邀请'
           : manual
             ? '生成邀请'
-            : '生成邀请链接'
+            : '创建房间'
         : manual
           ? '生成应答码'
           : '加入对局',
@@ -217,17 +261,23 @@ export class Friends {
     if (this.hall.panel === 'friend' && this.hall.dialog.open) {
       button('peerAction').disabled = false
       this.status('')
+      if (this.instant) {
+        this.instant = false
+        void this.automatic()
+      }
     }
   }
 
   cancelSetup() {
     this.attempt++
+    this.instant = false
     const canvas = $<HTMLCanvasElement>('#roomQR')
     canvas.width = 0
     canvas.hidden = by('showQR').hidden = true
     by('showQR').setAttribute('aria-expanded', 'false')
     this.returning = undefined
     if (!this.connected) {
+      this.withdraw()
       this.link?.close()
       this.link = undefined
     }
@@ -275,6 +325,7 @@ export class Friends {
       if (attempt === this.attempt) this.status('已复制，请私发给好友。')
     } catch {
       if (attempt !== this.attempt) return
+      output().hidden = false
       output().value = value
       output().focus()
       output().select()
@@ -285,8 +336,8 @@ export class Friends {
   private async automatic() {
     const attempt = ++this.attempt
     const saved = this.returning
-    const id = saved?.room.id ?? (this.hosting ? newRoomCode() : roomId(input().value))
-    if (!id) {
+    const id = saved?.room.id ?? (this.hosting ? newRoomCode() : parseRoom(input().value))
+    if (!id || (platform.rooms && id.length !== 8)) {
       this.status('请粘贴完整的邀请链接或房间码。', true)
       return
     }
@@ -307,6 +358,7 @@ export class Friends {
         },
       },
       saved?.room,
+      !!platform.rooms,
     )
     this.link = link
     try {
@@ -328,13 +380,20 @@ export class Friends {
       await link.host(newInvitation(round.side, moves))
       if (attempt !== this.attempt) return
       this.code = link.id
-      this.shareText = output().value = base + '#room=' + link.id
+      if (platform.rooms) {
+        platform.rooms.update(link.id, true)
+        this.published = true
+      }
+      this.shareText = output().value = platform.rooms
+        ? platform.rooms.invite(link.id)
+        : base + '#room=' + link.id
+      by('copySignal').hidden = output().hidden = !this.shareText
       by('roomDigits').hidden = false
       by('roomDigits').textContent = link.id.slice(0, 4) + ' ' + link.id.slice(4)
       by('outgoing').hidden = false
-      by('showQR').hidden = this.shareText.length > 1024
+      by('showQR').hidden = !!platform.rooms || this.shareText.length > 1024
       by('copyCode').hidden = false
-      by('shareRoom').hidden = typeof navigator.share !== 'function'
+      by('shareRoom').hidden = !this.shareText || typeof navigator.share !== 'function'
       put($('#copySignal span'), '复制链接')
       put(by('outLabel'), '邀请链接 · 10 分钟内有效')
       put(
@@ -354,7 +413,12 @@ export class Friends {
 
   private async submit() {
     if (!this.manual) {
-      if (!this.hosting && rtcSupported && /(?:^|#invite=)YJ1-I-/.test(input().value.trim())) {
+      if (
+        !platform.rooms &&
+        !this.hosting &&
+        rtcSupported &&
+        /(?:^|#invite=)YJ1-I-/.test(input().value.trim())
+      ) {
         const old = input().value
         this.setup(false, true)
         input().value = old
@@ -434,12 +498,26 @@ export class Friends {
         this.connected = true
         this.interrupted = false
         this.round = round()
+        if (platform.rooms && this.link instanceof RoomLink) {
+          platform.rooms.update(this.link.id, false)
+          this.published = true
+          const name = platform.rooms.username
+          if (name) this.link.send(JSON.stringify({ player: Array.from(name).slice(0, 24).join('') }))
+        }
         this.enter()
         notice('好友已连接')
       },
       message: (data) => {
         try {
-          this.apply(JSON.parse(data), false)
+          const packet = JSON.parse(data)
+          if (platform.rooms && typeof packet?.player === 'string') {
+            this.opponent = Array.from(packet.player.replace(/[\p{Cc}\p{Cf}]/gu, ''))
+              .slice(0, 24)
+              .join('')
+            this.hall.game?.change()
+            return
+          }
+          this.apply(packet, false)
         } catch {
           this.link?.fail('双方棋局不一致，请重新邀请。')
         }
@@ -449,6 +527,7 @@ export class Friends {
         this.hall.game?.change()
       },
       lost: (reason) => {
+        this.withdraw()
         this.link = undefined
         if (!this.connected) {
           this.setup(this.hosting, this.manual)

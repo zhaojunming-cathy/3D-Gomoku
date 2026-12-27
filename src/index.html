@@ -285,6 +285,7 @@
           <button id="joinTab" data-i="people">加入对局</button>
         </div>
         <p id="friendTip"></p>
+        <small id="roomPrivacy" hidden>联机时，对方可以看到你的昵称。房间服务临时转发昵称和棋步。</small>
         <div class="sides" id="friendSides">
           <button id="hostBlack"><i class="relic black"></i>执黑先行</button>
           <button id="hostWhite"><i class="relic white"></i>执白后行</button>
@@ -337,6 +338,8 @@
       <section id="pausePanel" hidden>
         <div id="pausedAt"></div>
         <button id="continue" class="plaque">继续对弈</button>
+        <button id="autoHints" class="plaque" hidden>看广告获 3 次自动提示</button>
+        <small id="hintOffer" role="status" hidden>也可在棋盘免费点提示。使用提示会影响星级。</small>
         <div class="actions">
           <button id="reset" data-i="replay">重新开局</button>
           <button id="choose" data-i="scroll">关卡图卷</button>
@@ -402,9 +405,9 @@
           <dd>只计算你的手数。在限手内连五，或在守阵中封住对手的每一个成五点。关卡可自由选。</dd>
           <dt>摘星</dt>
           <dd>过关得一星。不用提示、不悔棋各加一星。首关金色花印免费，重试可重新争星。</dd>
-          <dt>好友联机</dt>
-          <dd>
-            把邀请链接发给好友，或让好友扫码加入。悔棋和再战需要对方同意。断线后可重新邀请好友，接着下。
+          <dt data-friends>好友联机</dt>
+          <dd data-friends>
+            把 8 位房间码或链接告诉一位好友。对方在「加入对局」输入数字，或直接打开链接。悔棋和再战需双方同意，断线后可重新邀请。
           </dd>
           <dt>看棋</dt>
           <dd>

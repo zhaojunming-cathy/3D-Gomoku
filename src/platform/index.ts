@@ -5,6 +5,7 @@ export type RoomHost = {
   initial?: string
   instant: boolean
   invite(code: string): string
+  parse(input: string): string | undefined
   update(code: string, open: boolean): void
   leave(): void
   listen(join: (code: string) => void): void

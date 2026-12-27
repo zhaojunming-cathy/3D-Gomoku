@@ -1,3 +1,4 @@
+import { Advertising } from './platform/advertising'
 import { deviceStore, Gameplay, platform } from './platform'
 import { put, attribute, paintLabels } from './language'
 import type { FriendStart, Match } from './game'
@@ -77,7 +78,7 @@ function roundName(r: Round | FriendStart) {
 }
 export class Hall {
   game?: Match
-  friends: Friends
+  friends?: Friends
   journal = new Journey(platform.progress)
   playtime = new Gameplay()
   syncGameplay() {
@@ -85,11 +86,12 @@ export class Hall {
     this.playtime.set(
       !!g &&
         this.active &&
+        !this.adBusy &&
         !this.dialog.open &&
         by('collection').hidden &&
         !g.endedGame &&
         !g.frozen &&
-        (g.mode !== 'friend' || this.friends.available),
+        (g.mode !== 'friend' || !!this.friends?.available),
     )
   }
   audio = new Sound()
@@ -112,6 +114,39 @@ export class Hall {
   pending?: Pending
   selection = 0
   active = false
+  private ads = new Advertising()
+  get adBusy() {
+    return this.ads.busy
+  }
+  private hints = 0
+  private get canGuide() {
+    const g = this.game
+    return (
+      !!g &&
+      !g.master &&
+      !g.demo &&
+      g.phase === 'ready' &&
+      g.marked < 0 &&
+      (g.mode === 'game' || (g.mode === 'puzzle' && g.puzzle?.key !== 0))
+    )
+  }
+  private requestAd(kind: 'midgame' | 'rewarded') {
+    return this.ads.request(
+      kind,
+      this.playtime.seconds,
+      (busy) => {
+        this.dialog.inert = busy
+        by('playArea').inert = busy
+        document.body.classList.toggle('awaitingAd', busy)
+        this.syncGameplay()
+      },
+      (muted) => {
+        if (this.audio.adMuted === muted) return
+        this.audio.adMuted = muted
+        this.audio.update()
+      },
+    )
+  }
   private review = new Review()
   private openToday = ''
   private lastSave = ''
@@ -157,11 +192,18 @@ export class Hall {
     audio.sfx = o.sfx
     audio.music.setVolume(o.volume)
     audio.music.select(o.musicMode, o.track)
+    if (platform.advertise) {
+      try {
+        const count = Number(platform.progress?.getItem('autoHints'))
+        if (Number.isInteger(count) && count > 0 && count <= 3) this.hints = count
+      } catch {}
+    }
     this.paintAudio()
     this.homeLabels()
     platform.onMute?.((muted) => {
+      if (audio.platformMuted === muted) return
       audio.platformMuted = muted
-      audio.update()
+      if (audio.ctx) audio.update()
       this.paintAudio()
     })
     this.setupPanels()
@@ -170,7 +212,11 @@ export class Hall {
     this.setupDuel()
     this.setupJourney()
     this.setupPlay()
-    this.friends = new Friends(this)
+    if (ENABLE_ONLINE && platform.friends) this.friends = new Friends(this)
+    else {
+      by('friends').hidden = by('duelFriends').hidden = true
+      for (const item of document.querySelectorAll<HTMLElement>('[data-friends]')) item.hidden = true
+    }
     document.addEventListener('pointerdown', (e) => {
       if (
         this.game?.frozen ||
@@ -229,7 +275,7 @@ export class Hall {
     game.cinema = this.options.movie
     this.progress(100, '棋灵就位')
     by('loading').hidden = true
-    this.friends.loaded()
+    this.friends?.loaded()
     if (this.pending) this.enter(this.pending)
   }
   homeLabels() {
@@ -252,7 +298,7 @@ export class Hall {
   }
   home() {
     this.active = false
-    this.friends.leave()
+    this.friends?.leave()
     this.close()
     this.pending = undefined
     this.audio.music.visit(0)
@@ -311,9 +357,20 @@ export class Hall {
     if (g.endedGame) {
       if (!g.settled) {
         g.settled = true
+        const before = this.journal.cleared
         this.journal.complete(g.snapshot(), g.winner, g.solved, g.score)
+        if (this.journal.cleared > before)
+          platform.completed?.(Math.round((100 * this.journal.cleared) / count))
         this.lastSave = ''
       }
+      return
+    }
+    if (this.hints > 0 && this.canGuide && !this.dialog.open && !this.adBusy && g.suggestion() >= 0) {
+      this.hints--
+      try {
+        platform.progress?.setItem('autoHints', String(this.hints))
+      } catch {}
+      g.reveal()
       return
     }
     const snapshot = g.snapshot()
@@ -357,7 +414,7 @@ export class Hall {
     })
   }
   show(panel: string, remember = true) {
-    if (this.panel === 'friend' && panel !== 'friend') this.friends.cancelSetup()
+    if (this.panel === 'friend' && panel !== 'friend') this.friends?.cancelSetup()
     if (panel !== 'review') this.review.stop()
     if (this.dialog.open && remember && this.panel && this.panel !== panel) this.stack.push(this.panel)
     if (!this.dialog.open) this.stack = []
@@ -380,6 +437,9 @@ export class Hall {
     if (panel === 'score') this.paintScore()
     if (panel === 'pause' && this.game) {
       const friend = this.game.mode === 'friend'
+      const offer = !this.hints && this.canGuide && this.ads.ready('rewarded', this.playtime.seconds)
+      by('autoHints').hidden = by('hintOffer').hidden = !offer
+      if (offer) put(by('hintOffer'), '也可在棋盘免费点提示。使用提示会影响星级。')
       for (const id of ['reset', 'choose', 'change']) by(id).hidden = friend
       by('resign').hidden = !friend
       put(
@@ -395,7 +455,7 @@ export class Hall {
       put(
         by('saveInfo'),
         friend
-          ? this.friends.pauseNote
+          ? (this.friends?.pauseNote ?? '')
           : this.game.master
             ? '本局不影响本地存档和战绩。'
             : this.game.demo
@@ -415,7 +475,7 @@ export class Hall {
     by('cancel').focus({ preventScroll: true })
   }
   close() {
-    if (this.panel === 'friend') this.friends.cancelSetup()
+    if (this.panel === 'friend') this.friends?.cancelSetup()
     this.nextAction = undefined
     this.review.stop()
     if (this.dialog.open) this.dialog.close()
@@ -432,7 +492,7 @@ export class Hall {
     by('previous').onclick = () => this.back()
     this.dialog.oncancel = (e) => {
       e.preventDefault()
-      this.back()
+      if (!this.adBusy) this.back()
     }
     this.dialog.onclick = (e) => {
       if (e.target !== this.dialog) return
@@ -642,7 +702,7 @@ export class Hall {
       }
   }
   private paintDuel() {
-    by('duelFriends').hidden = this.active
+    by('duelFriends').hidden = !this.friends || this.active
     const { fox, side, land } = this.options
     const k = keepers[fox],
       stats = this.journal.rivals[fox]
@@ -783,6 +843,22 @@ export class Hall {
     plate(by('dailyStart'), j.days[key] ? '再试一次' : j.current?.key === key ? '接着下' : '前去挑战')
   }
   private setupPlay() {
+    by('autoHints').onclick = async () => {
+      if (this.adBusy || !this.canGuide || this.hints || this.panel !== 'pause') return
+      const rewarded = await this.requestAd('rewarded')
+      if (!rewarded) {
+        by('autoHints').hidden = true
+        put(by('hintOffer'), '暂时没有广告，可继续对弈。')
+        return
+      }
+      this.hints = 3
+      try {
+        platform.progress?.setItem('autoHints', '3')
+      } catch {}
+      this.close()
+      notice('已获得 3 次自动提示')
+      this.track()
+    }
     by('review').onclick = () => {
       this.review.open(this.game!)
       this.show('review')
@@ -795,19 +871,27 @@ export class Hall {
     by('improve').onclick = () => this.restart()
     by('leave').onclick = () => this.home()
     by('resultsList').onclick = () => {
-      if (this.game?.mode === 'friend') return this.friends.respond(false)
+      if (this.game?.mode === 'friend') return this.friends?.respond(false)
       if (typeof this.game?.puzzle?.key === 'string') this.home()
       else this.show(this.game?.puzzle ? 'map' : 'duel')
     }
-    by('rematch').onclick = () => {
+    by('rematch').onclick = async () => {
+      if (this.adBusy) return
       const g = this.game!
       if (g.mode === 'friend') {
-        if (this.friends.invitedAgain) this.friends.respond(true)
-        else if (this.friends.connected) this.friends.ask()
+        if (this.friends?.invitedAgain) this.friends?.respond(true)
+        else if (this.friends?.connected) this.friends?.ask()
         else by('reconnect').click()
         return
       }
       const key = g.puzzle?.key
+      const nextLevel = g.solved && typeof key === 'number' && key > 0 && key < count - 1
+      if (
+        (nextLevel || g.mode === 'game' || g.mode === 'pair') &&
+        !g.master &&
+        this.ads.ready('midgame', this.playtime.seconds)
+      )
+        await this.requestAd('midgame')
       if (g.solved && typeof key === 'number') {
         if (key === count - 1) {
           this.options.fox = keepers.length - 1

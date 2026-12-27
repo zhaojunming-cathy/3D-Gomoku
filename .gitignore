@@ -11,3 +11,7 @@ dist/test.html
 __pycache__/
 
 supabase/.temp/
+
+# Generated portal folders and verified ZIPs
+dist/crazygames*/
+dist/crazygames*.zip

@@ -95,8 +95,10 @@ export class RoomLink {
   private interrupted = false
   private controller?: AbortController
   private registered = false
+  private hosted: boolean
 
-  constructor(id: string, events: Events, saved?: RoomResume) {
+  constructor(id: string, events: Events, saved?: RoomResume, hosted = false) {
+    this.hosted = hosted
     this.events = events
     this.id = id
     this.seat = saved?.seat ?? randomToken()
@@ -135,7 +137,12 @@ export class RoomLink {
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         redirect: 'error',
-        body: JSON.stringify({ room_id: wireId(this.id), seat_key: this.seat, action, payload }),
+        body: JSON.stringify({
+          room_id: this.hosted ? '79696a696e672d63672d7631' + this.id : wireId(this.id),
+          seat_key: this.seat,
+          action,
+          payload,
+        }),
         signal: ac.signal,
         keepalive: closing,
       })
@@ -156,7 +163,7 @@ export class RoomLink {
         return await this.rpc(action, payload)
       } catch (e) {
         if (e instanceof LinkError) throw e
-        if (i || !navigator.onLine) throw new LinkError(unreachable)
+        if (i || !navigator.onLine) throw new LinkError(this.hosted ? errors.busy : unreachable)
       }
     }
     throw new LinkError(unreachable)
@@ -179,7 +186,9 @@ export class RoomLink {
     return this.peer
   }
   async host(invitation: Invitation) {
-    const peer = this.makePeer(invitation)
+    // Portal rooms use the HTTPS mailbox only. Neither participant
+    // exchanges their network address or a manual connection string.
+    const peer = this.hosted ? undefined : this.makePeer(invitation)
     let code = ''
     if (peer) {
       try {
@@ -223,7 +232,7 @@ export class RoomLink {
     prepare(offer)
     this.joined = true
     this.deadline = Date.now() + 90000
-    if (!offer.code || !rtcSupported) return this.switchToRelay()
+    if (this.hosted || !offer.code || !rtcSupported) return this.switchToRelay()
     const signal = await decodeSignal(offer.code, 'offer')
     if (this.ended) return
     if (
@@ -388,7 +397,7 @@ export class RoomLink {
       this.failures++
       if (this.live) this.freeze(true)
       else this.events.progress('网络波动，正在重试…')
-      if (!this.live && this.failures >= 4) return this.fail(unreachable)
+      if (!this.live && this.failures >= 4) return this.fail(this.hosted ? errors.busy : unreachable)
       if (this.live && Date.now() - this.contact > 45000) return this.fail('连接已断开，棋局仍在本页。')
     } finally {
       this.polling = false

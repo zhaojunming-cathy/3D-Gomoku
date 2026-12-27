@@ -491,6 +491,7 @@ export function makeStudio(
     if (!panel.hidden) fit()
   })
   addEventListener('keydown', (e) => {
+    if (document.body.classList.contains('awaitingAd')) return
     if (e.metaKey || e.altKey || e.ctrlKey || e.repeat || document.querySelector('dialog[open]')) return
     const key = e.key.toLowerCase()
     if (key === 'g') panel.hidden ? open() : close()

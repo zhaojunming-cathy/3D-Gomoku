@@ -12,14 +12,6 @@ export function roomId(input: string) {
   const value = input.trim().normalize('NFKC')
   const short = /^(?:https?:\/\/[^#\s]+#room=|#room=)?(\d{4})[ -]?(\d{4})$/i.exec(value)
   if (short) return short[1] + short[2]
-  // CrazyGames uses platform URLs with invite parameters in the query.
-  if (/^https:\/\//i.test(value)) {
-    try {
-      const url = new URL(value)
-      const code = url.searchParams.get('yjRoom')
-      if (code && /^\d{8}$/.test(code)) return code
-    } catch {}
-  }
   return /^(?:https?:\/\/[^#\s]+#room=|#room=|YJ2-)?([a-f0-9]{32})$/i.exec(value)?.[1].toLowerCase()
 }
 

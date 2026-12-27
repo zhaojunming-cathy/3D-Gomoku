@@ -1,0 +1,78 @@
+/* The title must match the portal listing in every locale. */
+.hall h1.gameBrand {
+  left: 0;
+  width: 100%;
+  aspect-ratio: auto;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: min(1.1vh, 12px);
+  font:
+    bold min(5.1vw, 9.7vh, 88px) / 1.12 Georgia,
+    'Times New Roman',
+    serif;
+  color: #114740;
+  text-shadow:
+    0 2px #fff3cb,
+    0 3px #b68a49,
+    0 5px 12px #8b582829;
+  white-space: nowrap;
+  letter-spacing: -0.035em;
+}
+.gameBrand em {
+  font-style: italic;
+}
+.gameBrand small {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  color: #875120;
+  font:
+    bold 0.38em/1.2 Georgia,
+    serif;
+  text-shadow: 0 1px #fff9e5;
+  letter-spacing: 0.12em;
+}
+.gameBrand small::before,
+.gameBrand small::after {
+  content: '';
+  width: 2em;
+  height: 1px;
+  background: #b68847;
+}
+.portals:has(#friends[hidden]) {
+  justify-content: space-evenly;
+}
+@media (max-aspect-ratio: 1/1) {
+  .hall h1.gameBrand {
+    font-size: min(11.8vw, 6.3vh, 80px);
+  }
+}
+body.awaitingAd,
+body.awaitingAd dialog {
+  cursor: progress;
+}
+body.awaitingAd #playArea,
+body.awaitingAd #menu {
+  pointer-events: none;
+}
+body.awaitingAd #menu:after,
+body.awaitingAd #playArea:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 5px solid #fff3cb;
+  border-top-color: #18584a;
+  animation: adWait 1s linear infinite;
+  z-index: 1000;
+}
+@keyframes adWait {
+  to {
+    transform: rotate(360deg);
+  }
+}

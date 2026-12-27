@@ -41,7 +41,7 @@ const page = async ({ mobile = false, blocked = false, offline = false } = {}) =
   if (offline) await p.route(roomOrigin + '/**', (r) => r.abort())
   if (!live)
     await p.route(hosted + '**', async (r) => {
-      const path = r.request().url().split('#')[0].slice(hosted.length)
+      const path = r.request().url().split(/[?#]/)[0].slice(hosted.length)
       if (!path)
         return r.fulfill({ path: 'dist/web/index.html', contentType: 'text/html; charset=utf-8' })
       if (/^res\/[a-z0-9]+-[a-zA-Z0-9]+\.(js|webp|yj|mp3)$/.test(path))
@@ -107,7 +107,9 @@ const both = async (a, b, mode, n) =>
 try {
   const a = await page(),
     b = await page({ mobile: true })
-  await a.goto(hosted)
+  // An entry link can include a campaign or an old fragment. Neither may
+  // leak into the friend's URL or the QR, even on the actual public site.
+  await a.goto(hosted + '?campaign=launch#home')
   await ready(a)
   assert.equal(await a.locator('#optionalAI, #onlineSwitch').count(), 0)
   assert.deepEqual(counts.get(a), [])
@@ -166,13 +168,14 @@ try {
   await a.locator('#moves').filter({ hasText: '已断开' }).waitFor()
   await leave(a)
   await b.close()
-  if (!live) {
+  {
     const c = await page({ mobile: true, blocked: true })
     const next = await create(a)
-    await c.goto(portable)
+    await c.goto(live ? hosted : portable)
     await ready(c)
     await click(c, 'friends')
     await click(c, 'joinTab')
+    assert.equal(await c.locator('#friendInput').getAttribute('inputmode'), 'numeric')
     await c.locator('#friendInput').fill(next.slice(-8, -4) + ' ' + next.slice(-4))
     await c.locator('#friendInput').press('Enter')
     await both(a, c, 'relay', 0)
@@ -183,7 +186,13 @@ try {
     await both(a, c, 'relay', 2)
     await leave(a)
     await c.close()
-    console.log('Portable peer without RTC + web host completed relay play')
+    console.log(
+      live
+        ? 'Public site, spoken code and phone relay passed'
+        : 'Portable peer without RTC + web host completed relay play',
+    )
+  }
+  if (!live) {
     // Both browsers can exchange valid descriptions, but neither receives
     // the initial hello. The timeout must release both ends without a new link.
     const stalled = await page()

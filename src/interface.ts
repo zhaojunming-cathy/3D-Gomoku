@@ -25,8 +25,8 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
   by('skip').onclick = () => game.skip()
   by('freeze').onclick = () => game.toggleFreeze()
   by('again').onclick = () => game.replay()
-  game.friendMove = (point) => friends.move(point)
-  const undo = () => (game.mode === 'friend' ? friends.ask() : game.undo())
+  game.friendMove = (point) => friends?.move(point)
+  const undo = () => (game.mode === 'friend' ? friends?.ask() : game.undo())
   by('undo').onclick = undo
   by('swap').onclick = () => {
     rig.go(
@@ -114,7 +114,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
           ' · ' +
           (game.online ? localRival!.name : '本地 AI'),
       )
-    if (friend) {
+    if (friend && friends) {
       const resigned = friends.round?.resigned
       if (resigned) put($('#result small'), sideName(resigned) + '方认输')
       put(
@@ -148,7 +148,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     )
     button('rematch').disabled = false
     button('resultsList').disabled = false
-    if (friend) {
+    if (friend && friends) {
       const invited = friends.invitedAgain
       by('resultsList').hidden = !invited
       button('resultsList').disabled = !friends.available
@@ -164,7 +164,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
   }
   function update() {
     if (hall.atTitle) return
-    if (game.mode === 'friend') {
+    if (game.mode === 'friend' && friends) {
       if (friends.sync()) return
       if (!friends.canMove) {
         lens.close()
@@ -176,6 +176,8 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     const { phase, puzzle: s, mode, playingMovie, endedGame, moves, keeper } = game
     const pair = mode === 'pair'
     const friend = mode === 'friend'
+    by('mode').translate = true
+    by('mode').removeAttribute('title')
     const side = phase === 'flying' ? (game.next === 1 ? 2 : 1) : game.next
     const intro = s?.key === 0 || mode === 'intro'
     face(by('portrait'), game.demo ? 0 : game.difficulty)
@@ -232,8 +234,13 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
                       ? '你执黑 · 先手'
                       : '你执白 · 后手'),
     )
-    if (friend) {
-      put(by('mode'), '好友联机')
+    if (friend && friends) {
+      if (friends.names) {
+        const label = by('mode')
+        label.translate = false
+        label.textContent = friends.names
+        label.title = friends.names
+      } else put(by('mode'), '好友联机')
       if (!friends.available) put(by('moves'), friends.state + ' · ' + moves.length + ' 手')
       put(
         $('#turn b'),
@@ -258,13 +265,13 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     talk.hidden = !game.speech || endedGame
     by('turn').hidden = guide.hidden = by('tools').hidden = endedGame
     by('restart').hidden = !s
-    by('reconnect').hidden = !friend || friends.available
+    by('reconnect').hidden = !friend || !!friends?.available
     by('hint').hidden = friend || pair || intro || mode === 'rival'
     by('rivals').hidden = friend || pair || !!s || game.demo
     by('swap').hidden = !pair
     button('hint').disabled = phase !== 'ready' || game.marked >= 0
-    button('undo').disabled = friend ? !friends.canAsk : !game.canUndo
-    by('undo').hidden = friend && !friends.available
+    button('undo').disabled = friend ? !friends?.canAsk : !game.canUndo
+    by('undo').hidden = friend && !friends?.available
     by('skip').hidden = by('freeze').hidden = !playingMovie
     by('photoHint').hidden = !game.frozen
     put($('#freeze span'), game.frozen ? '继续' : '定格')
@@ -279,7 +286,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     put(
       $('#guide span'),
       friend
-        ? !friends.connected
+        ? !friends?.connected
           ? '棋局已保留 · 点重连'
           : ''
         : phase !== 'ready'
@@ -327,6 +334,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
   addEventListener('keydown', (e) => {
     if (
       hall.atTitle ||
+      hall.adBusy ||
       e.metaKey ||
       e.altKey ||
       e.ctrlKey ||
@@ -354,7 +362,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     if (key === 'z' && !game.endedGame) undo()
     if (/^[1-9]$/.test(key)) preset(views[+key - 1].dataset.view!)
   })
-  const canAim = () => (game.mode === 'friend' ? friends.canMove : game.phase === 'ready')
+  const canAim = () => (game.mode === 'friend' ? friends?.canMove : game.phase === 'ready')
   const ray = new T.Raycaster(),
     ground = new T.Plane(new V(0, 1, 0), 0)
   const p = new T.Vector2()

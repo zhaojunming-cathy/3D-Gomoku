@@ -58,7 +58,6 @@ test('数字码保留前导零、接受四位分组和全角，长链接继续�
     '００３４　２１７８',
     '#room=00342178',
     'https://play.example/game/#room=00342178',
-    'https://www.crazygames.com/game/example?yjRoom=00342178',
   ])
     assert.equal(roomId(code), '00342178')
   for (const code of [

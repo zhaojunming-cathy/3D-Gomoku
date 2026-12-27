@@ -1,5 +1,6 @@
 import { build, transform } from 'esbuild'
 import fs from 'node:fs'
+import { packagePortal, title } from './portal-package.mjs'
 import { basename } from 'node:path'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
@@ -17,7 +18,11 @@ if (
 )
   throw Error('GAME_PUBLIC_URL must be a plain HTTP(S) deployment URL')
 const target = process.argv[2] ?? '--all'
-if (!['--all', '--test', '--web', '--offline'].includes(target)) throw Error('Unknown build: ' + target)
+if (!['--all', '--test', '--web', '--offline', '--crazygames', '--crazygames-full'].includes(target))
+  throw Error('Unknown build: ' + target)
+const full = target === '--crazygames-full'
+const portal = full || target === '--crazygames'
+const prefix = portal ? '' : 'res/'
 const test = target === '--test'
 // qrcode-generator ships its copyright and MIT declaration in the source header.
 const qrNotice = fs
@@ -28,10 +33,29 @@ const notices = ['three', 'lucide', 'fflate']
   .map((pkg) => fs.readFileSync('node_modules/' + pkg + '/LICENSE', 'utf8'))
   .join('\n')
   .replace(/^Copyright .*three\.js authors$/m, '$&\n' + qrNotice + ' (QR Code Generator for JavaScript)')
-const template = fs.readFileSync('src/index.html', 'utf8')
+let template = fs.readFileSync('src/index.html', 'utf8')
+if (portal) {
+  template = template
+    .replace(/<title>.*?<\/title>/, '<title>' + title + '</title>')
+    .replace(
+      /<h1 .*?<\/h1>\s*<div class="tagline">.*?<\/div>/,
+      '<h1 class="gameBrand" translate="no" aria-label="' +
+        title +
+        '"><em>Foxfire Five:</em> <small>3D Gomoku</small></h1>',
+    )
+    .replace('aria-label="弈境主庭"', 'aria-label="' + title + '"')
+  if (!full)
+    template = template
+      .replace(/<dt data-friends>好友联机<\/dt>\s*<dd data-friends>[\s\S]*?<\/dd>/, '')
+      .replace(
+        /和五位灵狐挑战.*?。可选.*?。/,
+        'Connect five in a row across 60 puzzles. Play the daily challenge, face five AI rivals or share a board with a friend.',
+      )
+}
+
 const css = (
   await transform(
-    ['skin', 'panels', 'board', 'style', 'languages', 'score']
+    ['skin', 'panels', 'board', 'style', 'languages', 'score', ...(portal ? ['crazygames'] : [])]
       .map((name) => fs.readFileSync('src/' + name + '.css', 'utf8'))
       .join('\n'),
     { loader: 'css', minify: true },
@@ -77,7 +101,7 @@ async function edition(web) {
     blobs = [],
     outputs = new Map()
   const external = (key, ext, data) => {
-    const url = 'res/' + key + '-' + hash(data) + '.' + ext
+    const url = prefix + key + '-' + hash(data) + '.' + (portal && ext === 'yj' ? 'bin' : ext)
     outputs.set(url, data)
     return url
   }
@@ -96,7 +120,7 @@ async function edition(web) {
     }
   }
   const result = await build({
-    entryPoints: { yijing: 'src/entry.ts' },
+    entryPoints: { yijing: portal ? 'src/crazy-entry.ts' : 'src/entry.ts' },
     write: false,
     platform: 'browser',
     format: web ? 'esm' : 'iife',
@@ -113,7 +137,9 @@ async function edition(web) {
     define: {
       TIMBER_CODE: JSON.stringify(timber.outputFiles[0].text),
       WORKER_CODE: JSON.stringify(worker.outputFiles[0].text),
-      SHARE_BASE: JSON.stringify(fallback.href),
+      FULL_LAUNCH: JSON.stringify(full),
+      ENABLE_ONLINE: JSON.stringify(!portal || full),
+      SHARE_BASE: JSON.stringify(portal ? '' : fallback.href),
       TEST_MODE: JSON.stringify(test),
       FILES: JSON.stringify(files),
     },
@@ -125,14 +151,15 @@ async function edition(web) {
   if (web) {
     for (const f of result.outputFiles) {
       const name = basename(f.path)
-      const path = 'res/' + name
+      const path = prefix + name
       outputs.set(path, f.contents)
       const entry = name.startsWith('yijing-')
       const priority = name.startsWith('main-') ? 'auto' : 'high'
       modules += '<link rel="modulepreload" fetchpriority="' + priority + '" href="' + path + '">'
       if (entry) script = '<script type="module" src="' + path + '"></script>'
     }
-    modules += '<link rel="preload" as="image" fetchpriority="high" href="' + url('logo') + '">'
+    if (!portal)
+      modules += '<link rel="preload" as="image" fetchpriority="high" href="' + url('logo') + '">'
     modules +=
       '<link rel="preload" as="image" fetchpriority="high" media="(aspect-ratio > 1/1)" href="' +
       url('title') +
@@ -155,12 +182,13 @@ async function edition(web) {
     .replace('/*CSS*/', () => css)
     .replaceAll('TITLE_WEBP', () => url('title'))
     .replaceAll('MOBILE_WEBP', () => url('mobile'))
-    .replaceAll('LOGO_WEBP', () => url('logo'))
+    .replaceAll('LOGO_WEBP', () => (portal ? 'data:,' : url('logo')))
     .replace(/^[ \t]*<!--PRELOAD-->/m, () => preloads)
     .replace('<!--APP-->', () => blobs.join('') + script)
     .replace('</body>', () => '<!--' + notices + '--></body>')
   if (/sk-[a-z0-9_-]{28,}|sb_secret_|service_role|deepseek|\/api\/(?:move|status)/i.test(out + js))
     throw Error('Private credentials or a local-only endpoint in static output')
+  if (portal) return packagePortal(out, outputs, full)
   if (web) {
     fs.mkdirSync('dist/web/res', { recursive: true })
     for (const [name, data] of outputs) fs.writeFileSync('dist/web/' + name, data)
@@ -182,5 +210,5 @@ async function edition(web) {
     web ? outputs.size + ' fingerprinted resources' : '',
   )
 }
-if (target !== '--web') await edition(false)
-if (target === '--web' || target === '--all') await edition(true)
+if (!portal && target !== '--web') await edition(false)
+if (portal || target === '--web' || target === '--all') await edition(true)

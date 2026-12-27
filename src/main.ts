@@ -203,7 +203,7 @@ export async function play(hall: Hall, timber: Promise<ImageBitmap | undefined>)
       if (!studio(0)) renderer.render(scene, rig.camera)
     }
     redraw = false
-    if (!pause && !document.hidden && !modal.open && !hall.atTitle) {
+    if (!pause && !hall.adBusy && !document.hidden && !modal.open && !hall.atTitle) {
       if (budget.tick(elapsed) && renderer.getPixelRatio() !== budget.ratio)
         renderer.setPixelRatio(budget.ratio)
       frame(dt)

@@ -38,7 +38,7 @@ test('好友联机的四语提示只展示操作和进度', () => {
     for (const phrase of row) assert.doesNotMatch(phrase, technical)
   }
   const lines = [
-    '选好棋色，把邀请链接发给好友。',
+    '选好棋色，生成 8 位房间码和邀请链接。',
     '正在准备对局…',
     '正在连接好友…',
     '暂时无法联机，请重试或选择「手动联机」。',
