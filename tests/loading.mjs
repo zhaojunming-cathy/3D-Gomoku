@@ -76,7 +76,7 @@ try {
   assert(
     requests.some((url) => url.includes('/mobile-')) && !requests.some((url) => url.includes('/title-')),
   )
-  assert(!requests.some((url) => url.includes('/music-')))
+  assert(!requests.some((url) => url.endsWith('.mp3')))
   resume()
   await ready(mobile)
   assert.match(await mobile.locator('#mode').innerText(), /墨灵唤龙/)

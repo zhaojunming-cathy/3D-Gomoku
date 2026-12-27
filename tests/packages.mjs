@@ -8,6 +8,7 @@ const offline = readFileSync('dist/弈境.html', 'utf8')
 const home = readFileSync(web + 'index.html', 'utf8')
 const files = readdirSync(web + 'res/').filter((name) => !name.startsWith('.'))
 const scripts = files.filter((name) => name.endsWith('.js'))
+assert.equal(files.filter((name) => /^music[0-5]-.*\.mp3$/.test(name)).length, 6)
 const text = [home, ...scripts.map((name) => readFileSync(web + 'res/' + name, 'utf8'))].join('\n')
 for (const doc of [home, offline]) {
   for (const slot of [

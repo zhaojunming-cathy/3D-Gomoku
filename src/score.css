@@ -1,0 +1,338 @@
+/* The music switch stays in the settings row. The neighbouring button
+   opens a small illustrated programme without changing the switch. */
+.musicSetting {
+  container-type: inline-size;
+  gap: clamp(6px, 2.5vw, 14px);
+}
+#settingsPanel .musicSetting label {
+  flex: 1;
+  padding: 0;
+  border: none;
+  min-height: 0;
+  align-self: stretch;
+}
+#music {
+  flex: none;
+}
+#openScore {
+  min-height: 33px;
+  gap: 5px;
+  padding: 0 12px;
+  font: 700 15px var(--serif);
+  color: var(--pine);
+  background: linear-gradient(#fffdf1, #ffedbf);
+  border: 1px solid #ba823a;
+  box-shadow: 0 2px 0 #bb8c4b5c;
+  border-radius: 18px;
+}
+#openScore svg {
+  width: 16px;
+  color: var(--brass);
+}
+#menu[data-panel='score'] {
+  width: 546px;
+  --gap: 16px;
+}
+#musicModes {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 24px;
+  padding: 3px;
+  background: #c9a46a30;
+  box-shadow: inset 0 1px 3px #87572052;
+}
+#musicModes button {
+  min-height: 36px;
+  font: 700 16px var(--serif);
+  letter-spacing: 0.06em;
+  border-radius: inherit;
+}
+#musicModes button[aria-pressed='true'] {
+  background: var(--enamel);
+  color: var(--cream);
+  box-shadow:
+    0 0 0 1px #af7535,
+    0 2px 4px #5a380c56;
+}
+#tracks {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#tracks button {
+  isolation: isolate;
+  height: clamp(88px, 14dvh, 122px);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 2px;
+  border-radius: 12px;
+  padding: 0 13px 11px;
+  color: #fff8df;
+  background: var(--pine) var(--art) center / cover;
+  box-shadow:
+    0 0 0 1px #975621ad,
+    0 3px 5px #6d460f38;
+  text-shadow: 0 1px 3px #081c17;
+}
+#tracks button:first-child {
+  --art: var(--wide);
+  background-position: 82% 55%;
+}
+@media (max-aspect-ratio: 1/1) {
+  #tracks button:first-child {
+    --art: var(--tall);
+    background-position: center 23%;
+  }
+}
+#tracks button:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(12deg, #062927fc, #072929ba 34%, #0b303014 73%);
+}
+#tracks small {
+  color: #ffe5a3;
+  font-size: 12px;
+}
+#tracks span {
+  font: 700 22px/1.2 var(--serif);
+  letter-spacing: 0.07em;
+}
+:root:not(:lang(zh)) #tracks span {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+#tracks button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #ffe5a1,
+    0 0 0 4px #176455,
+    0 5px 8px #39210f66;
+}
+#tracks button:is([aria-pressed='true'], .playing) i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  height: 26px;
+  width: 26px;
+  border-radius: 50%;
+  background: #0a473fee;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+}
+#tracks button:is([aria-pressed='true'], .playing) i:before {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+#tracks button.playing i:before {
+  width: 12px;
+  height: 14px;
+  border: none;
+  --bar: linear-gradient(currentColor, currentColor);
+  background:
+    var(--bar) left center / 2px 55%,
+    var(--bar) center / 2px 100%,
+    var(--bar) right center / 2px 70%;
+  background-repeat: no-repeat;
+  transform: none;
+}
+#tracks button[aria-busy='true'] i:before {
+  border: 2px dotted;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #tracks button.playing i:before {
+    animation: beat 1.25s infinite ease-in-out;
+  }
+  #tracks button[aria-busy='true'] i:before {
+    animation: tuning 2s linear infinite;
+  }
+}
+@keyframes beat {
+  33% {
+    background-size:
+      2px 90%,
+      2px 45%,
+      2px 30%;
+  }
+  60% {
+    background-size:
+      2px 40%,
+      2px 65%,
+      2px 100%;
+  }
+}
+@keyframes tuning {
+  to {
+    transform: rotate(315deg);
+  }
+}
+.musicControls {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 3px 5px;
+  gap: 16px;
+}
+#scorePlay {
+  width: 41px;
+  height: 41px;
+}
+#scorePlay svg {
+  width: 17px;
+  fill: currentColor;
+}
+#musicVolume {
+  flex: 1;
+  appearance: none;
+  min-width: 0;
+  height: 40px;
+  background: linear-gradient(to right, #197765 var(--fill), #d4b47b var(--fill)) center / 100% 6px
+    no-repeat;
+  margin: 0;
+  touch-action: pan-y;
+}
+#musicVolume::-webkit-slider-thumb {
+  appearance: none;
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--brass);
+  border-radius: 50%;
+  box-shadow: 0 2px 4px #422c123d;
+  background: radial-gradient(circle at 35% 26%, #fffef1, #ffeecc 43%, #c68d43);
+}
+#musicVolume::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--brass);
+  border-radius: 50%;
+  box-shadow: 0 2px 4px #422c123d;
+  background: radial-gradient(circle at 35% 26%, #fffef1, #ffeecc 43%, #c68d43);
+}
+#volumeValue {
+  width: 4ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: 700;
+}
+@media (max-width: 490px), (max-height: 460px) {
+  #menu[data-panel='score'] {
+    --gap: 13px;
+  }
+  #musicModes button {
+    font-size: clamp(13px, 3.8vw, 15px);
+  }
+  #tracks {
+    gap: 11px;
+  }
+  #tracks button {
+    padding: 0 9px 9px;
+  }
+  #tracks small {
+    font-size: 11px;
+    letter-spacing: normal;
+  }
+  #tracks span {
+    font-size: clamp(17px, 5vw, 20px);
+  }
+  :root:not(:lang(zh)) #tracks span {
+    font-size: clamp(13px, 3.8vw, 16px);
+  }
+  #tracks button:is([aria-pressed='true'], .playing) i {
+    width: 22px;
+    height: 22px;
+    top: 5px;
+    right: 6px;
+  }
+  #openScore {
+    font-size: 14px;
+    padding: 0 8px;
+    gap: 4px;
+    min-height: 30px;
+  }
+}
+@container (max-width: 210px) {
+  #openScore svg {
+    display: none;
+  }
+  #openScore {
+    padding: 0 5px;
+  }
+  #settingsPanel .musicSetting label {
+    letter-spacing: normal;
+  }
+}
+@media (max-height: 545px) and (min-width: 510px) {
+  .musicSetting {
+    gap: 6px;
+  }
+  #menu[data-panel='score'] {
+    --gap: 9px;
+    padding: 12px 22px 14px;
+    width: 644px;
+  }
+  #menu[data-panel='score'] #menuTitle {
+    margin: 4px 0 12px;
+    font-size: 22px;
+  }
+  #tracks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+  #tracks button {
+    height: clamp(52px, calc(50dvh - 106px), 99px);
+    padding: 0 8px 6px;
+    gap: 0;
+  }
+  #tracks span {
+    font-size: 17px;
+  }
+  :root:not(:lang(zh)) #tracks span {
+    font-size: 14px;
+  }
+  #musicModes {
+    width: 84%;
+    padding: 2px;
+  }
+  #musicModes button {
+    min-height: 30px;
+    font-size: 14px;
+  }
+  #scorePlay {
+    min-width: 33px;
+    min-height: 33px;
+    width: 33px;
+    height: 33px;
+  }
+  .musicControls {
+    width: 86%;
+    padding: 0;
+  }
+  #musicVolume {
+    height: 33px;
+  }
+}
+@media (max-width: 365px) {
+  #musicModes button {
+    font-size: 12px;
+  }
+  #tracks button {
+    padding: 0 6px 7px;
+  }
+  #openScore {
+    padding: 0 7px;
+  }
+}

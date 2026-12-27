@@ -72,6 +72,23 @@
 
 ![挑战星阑，星河月海](dist/弈境-星河月海.jpg)
 
+## 山水乐章
+
+在主庭点右上角的齿轮，或在对局中打开「暂停 → 游戏设置」，点「背景音乐」旁的「曲目」。首次点按游戏后开始播放。可以单独调节音乐音量，也可以只保留落子声。
+
+| 场景 | 主题曲 | 听感 |
+| --- | --- | --- |
+| 主庭 | [一枰风起](assets/music/lobby.mp3) | 琵琶先落下几声，笛子接过旋律 |
+| 春日云庭 | [桃枝戏蝶](assets/music/spring.mp3) | 轻快的笛声与筝弦一问一答 |
+| 竹溪听雨 | [雨落青篁](assets/music/bamboo.mp3) | 箫声悠长，琴音疏落 |
+| 枫渡晚灯 | [枫桥归舟](assets/music/maple.mp3) | 拨弦带着小舟的节奏，低弦缓缓铺开 |
+| 霁雪千峰 | [雪霁松声](assets/music/snow.mp3) | 钢琴逐音下行，大提琴留下温暖的余音 |
+| 星河月海 | [月渡星河](assets/music/stars.mp3) | 竖琴、清亮的钟音和弦乐交织，后半段笛声渐近 |
+
+默认「跟随场景」，换景时两首曲子交叠约 1.4 秒。同一地图重开会继续播放。点喜欢的曲目可以「单曲循环」，也能选「全部轮播」，从当前曲目开始依次播放。轮播时点曲名会跳到该曲，随后继续轮播。播放方式和音量保存在当前浏览器。
+
+切到后台会暂停，回来后接着听。网络不稳时先保留上一首，点曲名可以重试，轮播会自动跳过暂时无法播放的曲目。
+
 ## 操作
 
 | 交互 | 动作 |
@@ -109,7 +126,9 @@
 
 主菜单先载入，3D 引擎和共用模型随后准备。期间可以浏览图卷、选择对手或先选好想玩的棋局。等待入局时会显示两只棋灵、目标提示和进度。棋盘木纹在后台绘制，缺少相应浏览器能力时改用主线程。
 
-分包版只请求当前用到的画面。场景列表使用小图，选关和对弈共用高清山景，显存中同时最多保留两张替换山景的贴图。棋势接近成五时预取对应的龙或凤，特定展品由图鉴单独载入。场景文件暂不可用会回到春日云庭。缺少演出模型仍可结算和重看。配乐在首次交互后按声音设置载入。
+分包版只请求当前用到的画面。场景列表使用小图，选关和对弈共用高清山景，显存中同时最多保留两张替换山景的贴图。棋势接近成五时预取对应的龙或凤，特定展品由图鉴单独载入。场景文件暂不可用会回到春日云庭。缺少演出模型仍可结算和重看。
+
+网页按需下载单首音乐，单曲约 0.85 至 1.68 MiB。首页打开时不预取整张专辑，静音、关闭音乐或音量为零时不会请求新曲。听过的曲目在本页缓存压缩音频。离线单文件内含六首，大小约 21.8 MiB。
 
 默认画面采用自适应分辨率。开启「省电画面」会降低像素、阴影和粒子预算。切换标签页、打开菜单或浏览图鉴时本机动画暂停，联机好友仍可落子。详细数据见[性能实测](性能实测.md)。
 
@@ -124,6 +143,7 @@
 - `npm run test:rooms` 会临时创建真实的 Supabase 房间，测试并发占座、二维码、直连、刷新恢复、回执丢失、转发和手动降级。发布后可用 `npm run test:pages` 从公开站点实测。
 - 可用 `node node_modules/playwright-core/cli.js install firefox webkit` 安装两个测试浏览器，再运行 `npm run test:interop`。它会使用真实房间，让英语 Chrome 分别与日语 Firefox 和韩语 WebKit 互相落子，并在对局中切换为中文。
 - `npm run test:languages` 检查语言切换、浏览器偏好、窄屏布局和四种语言下的全部关卡。用 `npm run test:master` 验证本机代理和模拟模型回复。两项都包含在正式版检查中。
+- `npm run test:music` 验证主庭和五境配乐、切歌、单曲循环、离线轮播、音量、缓存和加载失败恢复。支持 `TEST_ENGINE=webkit`、`TEST_ENGINE=firefox`，也可用 `PAGES_LIVE=1 node tests/music-browser.mjs` 检查公开站点。
 - `npm run smoke` 用 Chrome 操作实际棋局，逐关通关，验证 180 星、长按瞄准、10,800 个落点投影（含刘海屏安全区）、换景、悔棋、续局和复盘。
 - `npm run art` 检查图鉴、四种替换造型、镜头、龙凤演出、密集站位及 225 子容量。
 - `npm run release` 比对两个版本的资源，检查正式离线文件、子路径静态网站、本机服务、模拟联网对局、慢网缓存和缺失资源的恢复。正式离线版还会用模拟触屏走完首关，检查横竖屏切换、换景、复盘和续局。不会调用真实模型。
@@ -176,4 +196,4 @@ npm run build
 - [hall.ts](src/hall.ts) 管理主庭和面板，[review.ts](src/review.ts) 和 [notation.ts](src/notation.ts) 驱动逐手复盘。[realms.ts](src/realms.ts) 处理换景、植被和天气。[插画与生成说明](assets/art/README.md) 收录封面、角色和各景来源。
 - [game.ts](src/game.ts) 安排棋局与演出。[seals.ts](src/seals.ts) 生成落点花印、涟漪和波锋。[stardust.ts](src/stardust.ts) 用一组最多 1,280 个 GPU 点绘制飞行尾迹、连线火花和五连时爆发的金屑，跟随棋局时间定格。[effects.ts](src/effects.ts) 和 [aura.ts](src/aura.ts) 调度各阶段的光带及效果。[occlusion.ts](src/occlusion.ts) 在镜头与落点或守护灵之间淡出遮挡物。
 - [garden.ts](src/garden.ts)、[grove.ts](src/grove.ts)、[visitors.ts](src/visitors.ts) 和 [terrain.ts](src/terrain.ts) 负责云庭环境与动物。[studio.ts](src/studio.ts) 在造型册里复用游戏模型和渲染器。
-- 配乐由 Sound 生成，游戏版截取并淡化了尾音。Three.js、Lucide、qrcode-generator 和 fflate 的许可随 HTML 一并保留。
+- 六首主题曲由 Sound 按各场景分别创作，经乐段剪辑、响度调整和循环接缝处理。曲目表见 [score-data.ts](src/score-data.ts)，[soundtrack.ts](src/soundtrack.ts) 负责载入、循环、渐变和续播。Three.js、Lucide、qrcode-generator 和 fflate 的许可随 HTML 一并保留。

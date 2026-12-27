@@ -125,7 +125,8 @@ dialog .row .plaque,
 label {
   width: 100%;
 }
-.toggles label {
+.toggles label,
+.musicSetting {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -960,7 +961,8 @@ label {
   #menuTitle {
     margin: 9px 0 12px;
   }
-  .toggles label {
+  .toggles label,
+  .musicSetting {
     min-height: 40px;
     font-size: 16px;
   }
@@ -1182,7 +1184,8 @@ label {
   #onlineSwitch {
     grid-column: 1 / -1;
   }
-  #settingsPanel .toggles label {
+  #settingsPanel .toggles label,
+  #settingsPanel .musicSetting {
     min-height: 38px;
     padding: 0 5px;
     font-size: 15px;

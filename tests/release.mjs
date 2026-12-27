@@ -85,11 +85,11 @@ try {
     console.log(url.slice(0, 6), 'menu and board ready', Date.now() - start, 'ms')
     if (url !== localFile) {
       assert(requested('title') && !requested('mobile'))
+      assert(!requests.some((url) => url.endsWith('.mp3')))
       for (const key of [
         'dragon',
         'phoenix',
         'travel',
-        'music',
         'faces',
         'scape0',
         'scape1',
@@ -176,7 +176,8 @@ try {
       assert.equal(turns, 2, 'Enabling the master should wait for the next turn')
     }
     if (url === hosted) {
-      assert(requested('music') && requested('faces') && requested('scape4'))
+      assert(requested('music0') && requested('music5') && requested('faces') && requested('scape4'))
+      assert(!requested('music2') && !requested('music3') && !requested('music4'))
       assert(!requested('dragon') && !requested('phoenix') && !requested('scape3'))
       await click('#scenery')
       assert.equal(await page.locator('#landscapes button').count(), 5)

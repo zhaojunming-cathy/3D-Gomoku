@@ -231,6 +231,11 @@
   }
 }
 @media (max-width: 365px) {
+  :lang(en) #settingsPanel .subtle {
+    padding: 0 3px;
+    gap: 4px;
+    font-size: 14px;
+  }
   #languageChoices {
     width: min(236px, 100%);
     padding: 8px;

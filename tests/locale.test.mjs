@@ -4,6 +4,18 @@ import { translate, preferredLanguage } from '../src/locale.ts'
 import { phrases } from '../src/translations.ts'
 import { study, goalText, teaching, count, keepers } from '../src/journey.ts'
 import { describe } from '../src/notation.ts'
+import { pieces } from '../src/score-data.ts'
+
+test('主庭与五境各有一首独立乐曲，曲名和播放方式支持四语', () => {
+  assert.equal(pieces.length, keepers.length + 1)
+  assert.equal(new Set(pieces.map((p) => p.id)).size, pieces.length)
+  const titles = pieces.map((p) => p.title)
+  for (const lang of ['en', 'ja', 'ko']) {
+    assert.equal(new Set(titles.map((title) => translate(title, lang))).size, pieces.length)
+    for (const line of [...titles, '山水乐章', '跟随场景', '全部轮播', '单曲循环', '音乐音量'])
+      assert.notEqual(translate(line, lang), line)
+  }
+})
 
 test('手动选择优先，自动模式按顺序匹配浏览器语言和地区变体', () => {
   assert.equal(preferredLanguage('ko', ['en-US']), 'ko')

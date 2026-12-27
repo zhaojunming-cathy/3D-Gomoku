@@ -5,6 +5,7 @@ import { localRival } from './local-rival'
 import type { Side } from './rules.ts'
 import { Review } from './review'
 import { Sound } from './audio'
+import { pieces, type MusicMode } from './score-data'
 import {
   $,
   by,
@@ -37,6 +38,7 @@ import {
 const titles: Record<string, string> = {
   review: '棋局复盘',
   settings: '游戏设置',
+  score: '山水乐章',
   pause: '小憩片刻',
   help: '弈境棋谱',
   map: '关卡图卷',
@@ -86,6 +88,9 @@ export class Hall {
   audio = new Sound()
   options = {
     music: true,
+    musicMode: 'scene' as MusicMode,
+    track: 0,
+    volume: 60,
     sfx: true,
     mute: false,
     movie: !matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -125,6 +130,10 @@ export class Hall {
         if (typeof stored[k] === 'boolean') o[k] = stored[k]
       if (Number.isInteger(stored.land) && keepers[stored.land]) o.land = stored.land
       if (Number.isInteger(stored.fox) && keepers[stored.fox]) o.fox = stored.fox
+      if (stored.musicMode === 'list' || stored.musicMode === 'single') o.musicMode = stored.musicMode
+      if (Number.isInteger(stored.track) && pieces[stored.track]) o.track = stored.track
+      if (Number.isInteger(stored.volume) && stored.volume >= 0 && stored.volume <= 100)
+        o.volume = stored.volume
       if (stored.side === 2) o.side = 2
       if (stored.eco === undefined && stored.quality === 0) o.eco = true
       if (
@@ -138,23 +147,30 @@ export class Hall {
     audio.muted = o.mute
     audio.bgm = o.music
     audio.sfx = o.sfx
+    audio.music.setVolume(o.volume)
+    audio.music.select(o.musicMode, o.track)
     this.paintAudio()
     this.homeLabels()
     this.setupPanels()
     this.setupOptions()
+    this.setupScore()
     this.setupDuel()
     this.setupJourney()
     this.setupPlay()
     this.friends = new Friends(this)
     document.addEventListener('pointerdown', (e) => {
-      if (this.game?.frozen || (e.target as Element).closest('#sound,#titleSound,#sfx,#music')) return
+      if (
+        this.game?.frozen ||
+        (e.target as Element).closest('#sound,#titleSound,#sfx,#music,#scorePanel')
+      )
+        return
       audio.unlock()
     })
     document.addEventListener('click', (e) => {
       if (
         this.game?.frozen ||
         !(e.target as Element).closest('button') ||
-        (e.target as Element).closest('#hint,#undo,#sound,#titleSound,#skip')
+        (e.target as Element).closest('#hint,#undo,#sound,#titleSound,#skip,#scorePanel')
       )
         return
       audio.unlock()
@@ -223,6 +239,7 @@ export class Hall {
     this.close()
     this.pending = undefined
     this.active = false
+    this.audio.music.visit(0)
     document.body.classList.add('at-title')
     document.body.classList.remove('movie', 'clean', 'finished')
     by('cameraMenu').hidden = by('boarding').hidden = true
@@ -341,6 +358,7 @@ export class Hall {
     if (panel === 'daily') this.paintDaily()
     if (panel === 'duel') this.paintDuel()
     if (panel === 'scene') this.paintLand()
+    if (panel === 'score') this.paintScore()
     if (panel === 'pause' && this.game) {
       const friend = this.game.mode === 'friend'
       for (const id of ['reset', 'choose', 'change']) by(id).hidden = friend
@@ -412,6 +430,7 @@ export class Hall {
       preferences: 'settings',
       settings: 'pause',
       options: 'settings',
+      openScore: 'score',
       help: 'help',
       how: 'help',
       scenery: 'scene',
@@ -465,6 +484,7 @@ export class Hall {
           if (o[k]) o.mute = audio.muted = false
           if (!o.sfx && !o.music) o.mute = audio.muted = true
           audio.bgm = o.music
+          if (k === 'music' && o.music && !o.volume) audio.music.setVolume((o.volume = 60))
           audio.sfx = o.sfx
           this.paintAudio()
           audio.update()
@@ -497,6 +517,69 @@ export class Hall {
       b.onclick = () => change(i)
       by('landscapes').append(b)
     })
+  }
+  private setupScore() {
+    const { audio, options: o } = this
+    const { music } = audio
+    const choose = (mode: MusicMode, index = music.index) => {
+      o.musicMode = mode
+      music.select(mode, index)
+      o.track = music.index
+      audio.unlock()
+      this.save()
+    }
+    for (const button of document.querySelectorAll<HTMLButtonElement>('#musicModes button'))
+      button.onclick = () => choose(button.dataset.mode as MusicMode)
+    pieces.forEach(({ title }, index) => {
+      const card = document.createElement('button')
+      card.innerHTML = '<small></small><span></span><i aria-hidden="true"></i>'
+      put(card.querySelector('small')!, index ? keepers[index - 1].scene : '主庭')
+      put(card.querySelector('span')!, title)
+      card.onclick = () => choose(music.mode === 'list' ? 'list' : 'single', index)
+      by('tracks').append(card)
+    })
+    by('scorePlay').onclick = () => {
+      if (music.failed && music.sounding === undefined && !music.paused) return choose(music.mode)
+      const toggle = checkbox('music')
+      toggle.checked = music.paused
+      toggle.dispatchEvent(new Event('change'))
+    }
+    const slider = $<HTMLInputElement>('#musicVolume')
+    slider.oninput = () => {
+      o.volume = slider.valueAsNumber
+      music.setVolume(o.volume)
+      audio.update()
+      this.paintVolume()
+      this.save()
+    }
+    music.changed = () => {
+      if (this.dialog.open && this.panel === 'score') this.paintScore()
+    }
+  }
+  private paintVolume() {
+    const slider = $<HTMLInputElement>('#musicVolume')
+    slider.value = String(this.audio.music.volume)
+    slider.style.setProperty('--fill', slider.value + '%')
+    by('volumeValue').textContent = slider.value + '%'
+  }
+  private paintScore() {
+    const music = this.audio.music
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#musicModes button'))
+      b.setAttribute('aria-pressed', String(b.dataset.mode === music.mode))
+    document.querySelectorAll<HTMLButtonElement>('#tracks button').forEach((b, i) => {
+      if (i && !b.style.getPropertyValue('--art'))
+        b.style.setProperty('--art', backdrop('swatch' + (i - 1)))
+      const selected = i === music.index
+      b.setAttribute('aria-pressed', String(selected))
+      b.setAttribute('aria-busy', String(selected && music.loading))
+      b.classList.toggle('playing', music.sounding === i)
+    })
+    const play = by('scorePlay')
+    const stopped = music.paused || (music.failed && music.sounding === undefined)
+    attribute(play, 'title', stopped ? '播放音乐' : '暂停音乐')
+    setIcon(play, stopped ? 'play' : 'pause')
+    by('musicIssue').hidden = !music.failed || music.paused
+    this.paintVolume()
   }
   private paintLand() {
     by('auto').setAttribute('aria-pressed', String(this.options.land < 0))

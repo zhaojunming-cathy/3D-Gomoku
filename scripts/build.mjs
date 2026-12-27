@@ -4,6 +4,7 @@ import { basename } from 'node:path'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { packModel } from '../src/modelBytes.ts'
+import { pieces } from '../src/score-data.ts'
 import { sliceModel } from './modelSlices.mjs'
 const test = process.argv.includes('--test')
 // qrcode-generator ships its copyright and MIT declaration in the source header.
@@ -18,7 +19,7 @@ const notices = ['three', 'lucide', 'fflate']
 const template = fs.readFileSync('src/index.html', 'utf8')
 const css = (
   await transform(
-    ['skin', 'panels', 'board', 'style', 'languages']
+    ['skin', 'panels', 'board', 'style', 'languages', 'score']
       .map((name) => fs.readFileSync('src/' + name + '.css', 'utf8'))
       .join('\n'),
     { loader: 'css', minify: true },
@@ -53,7 +54,8 @@ for (const path of fs
   .filter((name) => name.endsWith('.webp'))
   .sort())
   asset(path.slice(0, -5), 'webp', fs.readFileSync('assets/art/' + path))
-asset('music', 'mp3', fs.readFileSync('assets/garden.mp3'))
+for (const [index, piece] of pieces.entries())
+  asset('music' + index, 'mp3', fs.readFileSync('assets/music/' + piece.id + '.mp3'))
 asset('room', 'yj', fs.readFileSync('assets/room.yj'))
 const mime = { yj: 'application/octet-stream', webp: 'image/webp', mp3: 'audio/mpeg' }
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 12)

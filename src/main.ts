@@ -202,7 +202,15 @@ export async function play(hall: Hall, timber: Promise<ImageBitmap | undefined>)
     } else budget.reset()
     requestAnimationFrame(draw)
   }
-  hall.ready(game, resize, (index) => void environment.select(index))
+  hall.ready(game, resize, (index) => {
+    hall.audio.music.visit(index + 1)
+    void environment.select(index).then(() => {
+      // A missing landscape falls back to the spring court. Ignore late
+      // loads when the player has already left or chosen another realm.
+      if (hall.active && environment.choice === index && environment.index !== index)
+        hall.audio.music.visit(environment.index + 1)
+    })
+  })
   if (location.hash === '#gallery') document.getElementById('visit')!.click()
   frame(0)
   performance.mark('play-ready')

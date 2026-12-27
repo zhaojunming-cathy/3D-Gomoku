@@ -364,7 +364,11 @@
         </button>
         <div class="toggles">
           <label>游戏音效<input type="checkbox" id="sfx" checked /></label>
-          <label>背景琴曲<input type="checkbox" id="music" checked /></label>
+          <div class="musicSetting">
+            <label for="music">背景音乐</label>
+            <button id="openScore" data-i="notes" aria-controls="scorePanel">曲目</button>
+            <input type="checkbox" id="music" checked />
+          </div>
           <label>胜局演出<input type="checkbox" id="movie" checked /></label>
           <label>省电画面<input type="checkbox" id="eco" /></label>
           <!--LOCAL_TOGGLE-->
@@ -374,6 +378,20 @@
           ><button id="fs" class="subtle" data-i="expand">全屏</button>
         </div>
         <button class="plaque done">完成</button>
+      </section>
+      <section id="scorePanel" hidden>
+        <div id="musicModes" role="group" aria-label="播放方式">
+          <button data-mode="scene">跟随场景</button>
+          <button data-mode="list">全部轮播</button>
+          <button data-mode="single">单曲循环</button>
+        </div>
+        <div id="tracks" role="group" aria-label="曲目"></div>
+        <div class="musicControls">
+          <button id="scorePlay" class="round" title="播放音乐"></button>
+          <input id="musicVolume" aria-label="音乐音量" type="range" min="0" max="100" value="60" />
+          <output id="volumeValue" for="musicVolume"></output>
+        </div>
+        <small id="musicIssue" role="status" hidden>这首曲子暂时无法播放，点曲名重试。</small>
       </section>
       <section id="helpPanel" hidden>
         <dl>

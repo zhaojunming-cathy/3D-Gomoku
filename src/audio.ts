@@ -1,7 +1,7 @@
-import { file } from './files'
+import { Soundtrack } from './soundtrack'
 export class Sound {
   ctx?: AudioContext
-  music = new Audio()
+  music = new Soundtrack()
   bus?: GainNode
   effects?: GainNode
   muted = false
@@ -10,9 +10,6 @@ export class Sound {
   playing = false
   frozen = false
   constructor() {
-    this.music.preload = 'none'
-    this.music.loop = true
-    this.music.volume = 0.37
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.music.pause()
@@ -21,7 +18,7 @@ export class Sound {
     })
   }
   unlock() {
-    if (this.muted || this.frozen) return
+    if (this.muted || this.frozen || document.hidden) return
     if (!window.AudioContext) return
     if (!this.ctx) {
       this.ctx = new AudioContext()
@@ -31,15 +28,12 @@ export class Sound {
       this.effects = this.ctx.createGain()
       this.effects.connect(this.bus)
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume()
-    if (this.bgm && this.music.paused) {
-      if (!this.music.hasAttribute('src')) this.music.src = file('music')
-      void this.music.play().catch(() => {})
-    }
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
+    if (this.bgm && this.music.volume) this.music.play(this.ctx)
     this.playing = true
   }
   update() {
-    if (this.muted || !this.bgm) this.music.pause()
+    if (this.muted || !this.bgm || !this.music.volume) this.music.pause()
     if (this.bus) this.bus.gain.value = this.muted ? 0 : 0.72
     if (!this.muted) this.unlock()
   }

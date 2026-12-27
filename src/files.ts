@@ -7,7 +7,7 @@ export function file(key: string) {
   return url.startsWith('#') ? document.getElementById(url.slice(1))!.textContent! : url
 }
 
-export async function bytes(key: string) {
+export async function bytes(key: string, signal?: AbortSignal) {
   const url = file(key)
   if (url.startsWith('data:')) {
     const data = atob(url.slice(url.indexOf(',') + 1))
@@ -15,7 +15,7 @@ export async function bytes(key: string) {
     for (let i = 0; i < data.length; i++) out[i] = data.charCodeAt(i)
     return out
   }
-  const response = await fetch(url, { signal: AbortSignal.timeout?.(45000) })
+  const response = await fetch(url, { signal: signal ?? AbortSignal.timeout?.(45000) })
   if (!response.ok) throw Error('未能载入 ' + key)
   return new Uint8Array(await response.arrayBuffer())
 }

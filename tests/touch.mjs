@@ -58,6 +58,20 @@ try {
   assert(box.x >= 59 && box.x + box.width <= 667 - 59 && box.y + box.height <= 375 - 21)
   await snap('language-wide')
   await tap('#languageChoices [data-lang="auto"]')
+  await tap('#openScore')
+  const scoreFits = async () => {
+    const fits = await page
+      .locator('#menu')
+      .evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)
+    assert(fits, 'Music controls should fit inside the safe area')
+  }
+  await scoreFits()
+  await page.locator('#tracks button').nth(2).tap()
+  assert.equal(await page.locator('#tracks button[aria-pressed=true] span').innerText(), '雨落青篁')
+  assert.equal(await page.locator('#tracks .playing').count(), 0)
+  await tap('#musicModes [data-mode=scene]')
+  await snap('music-wide')
+  await tap('#previous')
   assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN')
   assert(await page.locator('#settingsPanel').isVisible())
   assert(await page.locator('#menu').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))

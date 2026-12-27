@@ -323,8 +323,11 @@ canvas {
   overflow: hidden;
   background: #fff6e4;
 }
-#titleArt {
+#titleArt,
+#tracks button:first-child {
   --wide: url(TITLE_WEBP);
+}
+#titleArt {
   background: #fff7e7 var(--wide) center 51% / cover no-repeat;
   z-index: -2;
 }
@@ -602,8 +605,11 @@ canvas {
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  #titleArt {
+  #titleArt,
+  #tracks button:first-child {
     --tall: url(MOBILE_WEBP);
+  }
+  #titleArt {
     background-image: var(--tall);
     background-size: 100% auto;
     background-position: 50% 19%;
