@@ -1,15 +1,17 @@
+import { deviceStore, platform } from './platform'
 import { languageCode, preferredLanguage, translate } from './locale.ts'
 import { languageMenu } from './language-menu'
 
 const setting = 'yijing_language'
 function stored() {
   try {
-    return localStorage.getItem(setting)
+    return deviceStore()?.getItem(setting) ?? null
   } catch {
     return null
   }
 }
 function browserLanguages() {
+  if (platform.locale) return [platform.locale]
   try {
     if (navigator.languages?.length) return navigator.languages
   } catch {}
@@ -20,6 +22,9 @@ function browserLanguages() {
 }
 let manual = languageCode(stored())
 let current = preferredLanguage(manual ?? null, browserLanguages())
+export function prepareLanguage() {
+  current = preferredLanguage(manual ?? null, browserLanguages())
+}
 // Store source strings against the text and attribute nodes that are still
 // on screen. Replacing a panel releases its old labels automatically.
 const originals = new WeakMap<Node, string>()
@@ -58,8 +63,8 @@ export function installLanguages() {
   const update = languageMenu((choice) => {
     manual = choice === 'auto' ? undefined : choice
     try {
-      if (manual) localStorage.setItem(setting, manual)
-      else localStorage.removeItem(setting)
+      if (manual) deviceStore()?.setItem(setting, manual)
+      else deviceStore()?.removeItem(setting)
     } catch {}
     render()
   })

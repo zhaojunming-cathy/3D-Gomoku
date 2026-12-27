@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && node scripts/build.mjs",
+    "build:web": "tsc --noEmit && node scripts/build.mjs --web",
+    "build:offline": "tsc --noEmit && node scripts/build.mjs --offline",
     "start": "node server/main.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:friends": "npm run build && node tests/friends.mjs",

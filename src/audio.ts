@@ -5,6 +5,11 @@ export class Sound {
   bus?: GainNode
   effects?: GainNode
   muted = false
+  platformMuted = false
+  adMuted = false
+  get silent() {
+    return this.muted || this.platformMuted || this.adMuted
+  }
   sfx = true
   bgm = true
   playing = false
@@ -13,12 +18,12 @@ export class Sound {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.music.pause()
-        this.ctx?.suspend()
+        void this.ctx?.suspend().catch(() => {})
       } else if (this.playing) this.unlock()
     })
   }
   unlock() {
-    if (this.muted || this.frozen || document.hidden) return
+    if (this.silent || this.frozen || document.hidden) return
     if (!window.AudioContext) return
     if (!this.ctx) {
       this.ctx = new AudioContext()
@@ -33,9 +38,9 @@ export class Sound {
     this.playing = true
   }
   update() {
-    if (this.muted || !this.bgm || !this.music.volume) this.music.pause()
-    if (this.bus) this.bus.gain.value = this.muted ? 0 : 0.72
-    if (!this.muted) this.unlock()
+    if (this.silent || !this.bgm || !this.music.volume) this.music.pause()
+    if (this.bus) this.bus.gain.value = this.silent ? 0 : 0.72
+    if (!this.silent) this.unlock()
   }
   cancel() {
     if (!this.ctx || !this.bus) return
@@ -51,7 +56,7 @@ export class Sound {
     to = freq,
     type: OscillatorType = 'sine',
   ) {
-    if (!this.ctx || this.muted || !this.sfx || !this.effects) return
+    if (!this.ctx || this.silent || !this.sfx || !this.effects) return
     const c = this.ctx,
       n = c.currentTime + delay,
       osc = c.createOscillator(),

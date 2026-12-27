@@ -1,3 +1,4 @@
+import { deviceStore, Gameplay, platform } from './platform'
 import { put, attribute, paintLabels } from './language'
 import type { FriendStart, Match } from './game'
 import { Friends } from './friends'
@@ -49,13 +50,6 @@ const titles: Record<string, string> = {
   reset: '另开一局',
 }
 const optionsKey = 'yijing_options'
-function savedStore() {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
-}
 type Pending = Round | FriendStart | 'intro' | 'rival'
 const locations = [
   [8, 23],
@@ -84,7 +78,19 @@ function roundName(r: Round | FriendStart) {
 export class Hall {
   game?: Match
   friends: Friends
-  journal = new Journey(savedStore())
+  journal = new Journey(platform.progress)
+  playtime = new Gameplay()
+  syncGameplay() {
+    const g = this.game
+    this.playtime.set(
+      !!g &&
+        this.active &&
+        !this.dialog.open &&
+        !g.endedGame &&
+        !g.frozen &&
+        (g.mode !== 'friend' || this.friends.available),
+    )
+  }
   audio = new Sound()
   options = {
     music: true,
@@ -125,7 +131,7 @@ export class Hall {
     ornaments()
     const { options: o, audio } = this
     try {
-      const stored = JSON.parse(savedStore()?.getItem(optionsKey) || '{}')
+      const stored = JSON.parse(deviceStore()?.getItem(optionsKey) || '{}')
       for (const k of ['music', 'sfx', 'mute', 'movie', 'eco'] as const)
         if (typeof stored[k] === 'boolean') o[k] = stored[k]
       if (Number.isInteger(stored.land) && keepers[stored.land]) o.land = stored.land
@@ -151,6 +157,11 @@ export class Hall {
     audio.music.select(o.musicMode, o.track)
     this.paintAudio()
     this.homeLabels()
+    platform.onMute?.((muted) => {
+      audio.platformMuted = muted
+      audio.update()
+      this.paintAudio()
+    })
     this.setupPanels()
     this.setupOptions()
     this.setupScore()
@@ -186,7 +197,7 @@ export class Hall {
   }
   save() {
     try {
-      savedStore()?.setItem(optionsKey, JSON.stringify(this.options))
+      deviceStore()?.setItem(optionsKey, JSON.stringify(this.options))
     } catch {}
   }
   progress(n: number, text: string) {
@@ -208,6 +219,7 @@ export class Hall {
   }
   ready(game: Match, resize: (quality: number) => void, applyLand: (id: number) => void) {
     this.game = game
+    platform.loading?.(false)
     this.resize = resize
     this.applyLand = applyLand
     game.cinema = this.options.movie
@@ -235,10 +247,10 @@ export class Hall {
     by('daily').classList.toggle('doneToday', !!j.days[today()])
   }
   home() {
+    this.active = false
     this.friends.leave()
     this.close()
     this.pending = undefined
-    this.active = false
     this.audio.music.visit(0)
     document.body.classList.add('at-title')
     document.body.classList.remove('movie', 'clean', 'finished')
@@ -250,6 +262,7 @@ export class Hall {
     button('begin').focus({ preventScroll: true })
   }
   enter(round: Pending) {
+    this.active = false
     this.close()
     if (!this.game) {
       this.pending = round
@@ -282,11 +295,13 @@ export class Hall {
     }
     this.applyLand?.(this.currentScene)
     this.track()
+    this.syncGameplay()
     $('#stage canvas').focus({ preventScroll: true })
   }
   // Save only landed moves. If the player left while the fox was thinking,
   // starting the saved round will request a fresh local reply.
   track() {
+    this.syncGameplay()
     const g = this.game
     if (!g || !this.active || g.demo || g.master || g.mode === 'friend' || g.phase === 'flying') return
     if (g.endedGame) {
@@ -391,6 +406,7 @@ export class Hall {
       checkbox('llm').checked = !!this.game?.online
     }
     if (!this.dialog.open) this.dialog.showModal()
+    this.syncGameplay()
     this.dialog.scrollTop = 0
     by('cancel').focus({ preventScroll: true })
   }
@@ -399,6 +415,7 @@ export class Hall {
     this.nextAction = undefined
     this.review.stop()
     if (this.dialog.open) this.dialog.close()
+    this.syncGameplay()
     this.stack = []
   }
   back() {
@@ -458,9 +475,10 @@ export class Hall {
   }
   private paintAudio() {
     for (const k of ['sound', 'titleSound']) {
-      const el = by(k)
-      attribute(el, 'title', this.audio.muted ? '开启声音' : '静音')
-      setIcon(el, this.audio.muted ? 'mute' : 'sound')
+      const el = button(k)
+      el.disabled = this.audio.platformMuted
+      attribute(el, 'title', this.audio.silent ? '开启声音' : '静音')
+      setIcon(el, this.audio.silent ? 'mute' : 'sound')
     }
   }
   private setupOptions() {
@@ -492,17 +510,19 @@ export class Hall {
         this.save()
       }
     }
-    by('fs').hidden = !document.fullscreenEnabled
-    by('fs').onclick = async () => {
-      try {
-        if (document.fullscreenElement) await document.exitFullscreen()
-        else await document.documentElement.requestFullscreen()
-      } catch {
-        notice('此窗口不支持全屏')
+    by('fs').hidden = !platform.fullscreen || !document.fullscreenEnabled
+    if (platform.fullscreen) {
+      by('fs').onclick = async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen()
+          else await document.documentElement.requestFullscreen()
+        } catch {
+          notice('此窗口不支持全屏')
+        }
       }
+      document.onfullscreenchange = () =>
+        setIcon(by('fs'), document.fullscreenElement ? 'shrink' : 'expand')
     }
-    document.onfullscreenchange = () =>
-      setIcon(by('fs'), document.fullscreenElement ? 'shrink' : 'expand')
     if (localRival) checkbox('llm').onchange = () => this.game?.setOnline(checkbox('llm').checked)
     const change = (n: number) => {
       o.land = n

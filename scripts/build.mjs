@@ -6,7 +6,9 @@ import { gzipSync } from 'node:zlib'
 import { packModel } from '../src/modelBytes.ts'
 import { pieces } from '../src/score-data.ts'
 import { sliceModel } from './modelSlices.mjs'
-const test = process.argv.includes('--test')
+const target = process.argv[2] ?? '--all'
+if (!['--all', '--test', '--web', '--offline'].includes(target)) throw Error('Unknown build: ' + target)
+const test = target === '--test'
 // qrcode-generator ships its copyright and MIT declaration in the source header.
 const qrNotice = fs
   .readFileSync('node_modules/qrcode-generator/dist/qrcode.mjs', 'utf8')
@@ -169,5 +171,5 @@ async function edition(web) {
     web ? outputs.size + ' fingerprinted resources' : '',
   )
 }
-await edition(false)
-if (!test) await edition(true)
+if (target !== '--web') await edition(false)
+if (target === '--web' || target === '--all') await edition(true)
