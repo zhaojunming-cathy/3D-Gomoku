@@ -63,7 +63,7 @@ const check = async (p, n, mine) => {
   await p.waitForFunction(
     ([n, mine]) =>
       document.querySelector('#mode').textContent === '好友联机' &&
-      document.querySelector('#moves').textContent === '直连 · ' + n + ' 手' &&
+      document.querySelector('#moves').textContent === n + ' 手' &&
       document.querySelector('#turn b').textContent === (mine ? '轮到你' : '等待好友'),
     [n, mine],
   )
@@ -88,10 +88,27 @@ try {
   await click(a, 'quit')
   const storage = await a.evaluate(() => JSON.stringify(localStorage))
   await click(a, 'friends')
+  assert.equal(await a.locator('#friendTip').innerText(), '选好棋色，把邀请链接发给好友。')
+  assert.equal(await a.locator('#peerPrivacy').count(), 0)
   await shot(a, 'host')
   await click(a, 'manualLink')
+  assert.equal(await a.locator('#manualLink').innerText(), '一键联机')
+  // Unexpected browser errors should never be shown verbatim. Retry with
+  // the real browser connection immediately after the simulated failure.
+  await a.evaluate(() => {
+    const proto = RTCPeerConnection.prototype
+    const original = proto.createOffer
+    proto.createOffer = () => {
+      proto.createOffer = original
+      throw new Error('WebRTC: internal error in createOffer')
+    }
+  })
+  await click(a, 'peerAction')
+  await a.locator('#peerState.error').waitFor()
+  assert.equal(await a.locator('#peerState').innerText(), '未能加入对局，请重新邀请。')
   await click(a, 'hostWhite')
   const link = await exchange(a)
+  assert.equal(await a.locator('#friendInput').getAttribute('placeholder'), '粘贴好友发来的应答码')
   assert(link.startsWith(hosted + '#invite=YJ1-I-'))
   await shot(a, 'invite')
   await enter(a, link)

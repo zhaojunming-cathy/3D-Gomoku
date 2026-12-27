@@ -4,7 +4,7 @@ import { $, by, button, notice, plate } from './ui'
 import { other, type Side } from './rules.ts'
 import { sideName } from './journey.ts'
 import { FriendRound, type Packet, type Action } from './friend-round.ts'
-import { decodeSignal, newInvitation, PeerLink, rtcSupported, type Listener } from './peer.ts'
+import { decodeSignal, LinkError, newInvitation, PeerLink, rtcSupported, type Listener } from './peer.ts'
 import { RoomLink, randomToken, roomId, type RoomResume } from './room-link.ts'
 import { publicGame } from './room-config.ts'
 import qrcode from 'qrcode-generator'
@@ -139,9 +139,8 @@ export class Friends {
       if (roomId(code)) {
         by('friendTabs').hidden = by('incoming').hidden = by('manualLink').hidden = true
         by('peerReset').hidden = false
-        put(by('friendTip'), '好友邀请你对弈。确认来自好友后，点一下即可加入。')
-      } else if (this.manual && rtcSupported)
-        put(by('friendTip'), '邀请已填入。确认来自好友后，生成应答码发回给对方。')
+        put(by('friendTip'), '好友邀你下一局五子棋。')
+      } else if (this.manual && rtcSupported) put(by('friendTip'), '生成应答码，发回给邀请你的好友。')
       else if (!this.manual) this.status('邀请信息无效，请重新邀请。', true)
     }
   }
@@ -171,17 +170,11 @@ export class Friends {
     by('peerReset').hidden = by('outgoing').hidden = by('shareRoom').hidden = true
     by('incoming').hidden = host || !supported
     by('manualLink').hidden = !rtcSupported && !manual
-    put($('#manualLink span'), manual ? '一键联机' : '手动直连')
-    put(
-      by('peerPrivacy'),
-      manual
-        ? '只与信任的好友交换连接码。直连可能向对方显示你的 IP，使用 Cloudflare 和 Twilio 公共 STUN。'
-        : '仅分享给信任的好友。Supabase 临时交换连接信息，直连可能显示你的 IP。直连失败时由云端转发棋步。',
-    )
+    put($('#manualLink span'), manual ? '一键联机' : '手动联机')
     put(
       by('friendTip'),
       !supported
-        ? '请使用支持 WebRTC 和压缩流的新版浏览器。'
+        ? '当前浏览器不支持手动联机，请换个浏览器再试。'
         : host
           ? resume
             ? '保留当前 ' +
@@ -191,17 +184,13 @@ export class Friends {
               '。请把新邀请发给原来的好友。'
             : manual
               ? '选择你的棋色，把邀请发给好友，再填入好友发回的应答码。'
-              : '选好棋色，分享一次链接。好友点开加入，无需回码。'
+              : '选好棋色，把邀请链接发给好友。'
           : manual
             ? '粘贴好友的邀请，生成应答码发回给对方。请保持此页面打开。'
-            : '粘贴好友发来的邀请链接，或直接在浏览器打开链接。',
+            : '也可以直接打开好友发来的邀请链接。',
     )
     put(by('inLabel'), '好友的邀请')
-    attribute(
-      input(),
-      'placeholder',
-      manual ? '粘贴邀请链接或 YJ1-I- 开头的邀请码' : '粘贴邀请链接或房间码',
-    )
+    attribute(input(), 'placeholder', manual ? '粘贴邀请链接或邀请码' : '粘贴邀请链接或房间码')
     plate(
       by('peerAction'),
       host
@@ -346,10 +335,7 @@ export class Friends {
       this.status('等待好友加入…')
     } catch (e) {
       if (attempt !== this.attempt) return
-      const msg =
-        e instanceof Error && !(e instanceof DOMException)
-          ? e.message
-          : '暂时连不上房间服务，可改用手动直连。'
+      const msg = e instanceof LinkError ? e.message : '暂时无法联机，请稍后再试。'
       const old = input().value
       this.setup(this.hosting)
       input().value = old
@@ -377,7 +363,7 @@ export class Friends {
         if (attempt !== this.attempt || this.connected) return
         by('incoming').hidden = by('outgoing').hidden = active.hidden = true
         put(by('friendTip'), '已收到应答，请双方保持页面打开。')
-        this.status('正在建立直连…')
+        this.status('正在连接好友…')
         return
       }
       const resume = this.round && !this.round.finished ? this.round.moves : []
@@ -388,7 +374,7 @@ export class Friends {
       by('friendTabs').hidden = by('friendSides').hidden = by('incoming').hidden = true
       active.hidden = true
       by('peerReset').hidden = false
-      this.status('正在收集网络地址…')
+      this.status(this.hosting ? '正在准备邀请…' : '正在生成应答码…')
       const link = new PeerLink(
         invitation,
         this.listener(() => round),
@@ -416,17 +402,14 @@ export class Friends {
       )
       if (this.hosting) {
         put(by('inLabel'), '第二步 · 填入好友的应答码')
-        attribute(input(), 'placeholder', '粘贴 YJ1-A- 开头的应答码')
+        attribute(input(), 'placeholder', '粘贴好友发来的应答码')
         by('incoming').hidden = active.hidden = active.disabled = false
         plate(active, '连接好友')
       }
       this.status(this.hosting ? '' : '等待邀请人填入应答码…')
     } catch (e) {
       if (attempt !== this.attempt) return
-      const msg =
-        e instanceof Error && !(e instanceof DOMException)
-          ? e.message
-          : '无法处理连接信息，请重新生成邀请。'
+      const msg = e instanceof LinkError ? e.message : '未能加入对局，请重新邀请。'
       if (!waiting && this.link) this.link.fail(msg)
       else {
         if (active.hidden) this.setup(this.hosting, this.manual)
@@ -443,7 +426,7 @@ export class Friends {
         this.interrupted = false
         this.round = round()
         this.enter()
-        notice(this.transport === '云端' ? '已通过云端连接' : '好友已连接')
+        notice('好友已连接')
       },
       message: (data) => {
         try {
@@ -471,10 +454,6 @@ export class Friends {
         notice(reason)
       },
     }
-  }
-
-  get transport() {
-    return this.link instanceof RoomLink && this.link.relayed ? '云端' : '直连'
   }
 
   private enter() {

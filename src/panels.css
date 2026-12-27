@@ -1561,18 +1561,15 @@ label {
 #peerState.error {
   color: #9b3219;
 }
-#peerPrivacy {
-  line-height: 1.6;
-  border-top: 1px solid #c88f425c;
-  padding-top: 12px;
-  text-align: left;
-}
 .friendTools {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0 14px;
-  margin-block: -8px;
+  margin-top: -8px;
+}
+.friendTools:not(:has(button:not([hidden]))) {
+  display: none;
 }
 #friendPanel .friendTools .subtle {
   font-size: 15px;
@@ -1608,9 +1605,6 @@ label {
   }
   #friendPanel .row {
     gap: 4px;
-  }
-  #peerPrivacy {
-    font-size: 12px;
   }
 }
 

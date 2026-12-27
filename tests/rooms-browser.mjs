@@ -59,13 +59,25 @@ const join = async (b, url) => {
   assert.equal(counts.get(b).length, 0, 'Preview must not contact Supabase')
   await click(b, 'peerAction')
 }
-const check = (p, mode, n, mine) =>
-  p.waitForFunction(
-    ([mode, n, mine]) =>
-      document.querySelector('#moves').textContent === mode + ' · ' + n + ' 手' &&
+const check = async (p, mode, n, mine) => {
+  // Verify the actual route independently of the player's move counter.
+  const route = () => counts.get(p).findLast((action) => action === 'direct' || action === 'relay')
+  if (route() !== mode) {
+    await p.waitForRequest(
+      (request) =>
+        request.url().startsWith(roomOrigin) &&
+        request.method() === 'POST' &&
+        request.postDataJSON().action === mode,
+    )
+  }
+  await p.waitForFunction(
+    ([n, mine]) =>
+      document.querySelector('#moves').textContent === n + ' 手' &&
       document.querySelector('#turn b').textContent === (mine ? '轮到你' : '等待好友'),
-    [mode, n, mine],
+    [n, mine],
   )
+  assert.equal(route(), mode)
+}
 const aim = async (p) => {
   await p.keyboard.press('2')
   await p.waitForTimeout(1500)
@@ -109,13 +121,13 @@ try {
   )
   await click(a, 'showQR')
   await join(b, url)
-  await both(a, b, '直连', 0)
+  await both(a, b, 'direct', 0)
   await Promise.all([aim(a), aim(b)])
   const before = [counts.get(a).length, counts.get(b).length]
   await play(a, 0, 0)
-  await both(a, b, '直连', 1)
+  await both(a, b, 'direct', 1)
   await play(b, 1, 0)
-  await both(a, b, '直连', 2)
+  await both(a, b, 'direct', 2)
   await a.waitForTimeout(3000)
   assert.deepEqual(
     [counts.get(a).length, counts.get(b).length],
@@ -127,7 +139,7 @@ try {
   await ready(b)
   await b.locator('#peerAction').filter({ hasText: '恢复好友对局' }).waitFor()
   await click(b, 'peerAction')
-  await both(a, b, '云端', 2)
+  await both(a, b, 'relay', 2)
   let dropped = false
   if (!live)
     await a.route(roomOrigin + '/**', async (route) => {
@@ -142,11 +154,11 @@ try {
       return route.continue()
     })
   await play(a, 0, 1)
-  await both(a, b, '云端', 3)
+  await both(a, b, 'relay', 3)
   if (!live) assert(dropped, 'lost reply was simulated')
   await click(a, 'undo')
   await click(b, 'peerYes')
-  await both(a, b, '云端', 2)
+  await both(a, b, 'relay', 2)
   console.log('QR, refresh recovery with sequenced fallback and undo passed')
   await leave(b)
   await a.locator('#moves').filter({ hasText: '已断开' }).waitFor()
@@ -161,12 +173,12 @@ try {
     await click(c, 'joinTab')
     await c.locator('#friendInput').fill(next)
     await click(c, 'peerAction')
-    await both(a, c, '云端', 0)
+    await both(a, c, 'relay', 0)
     await Promise.all([aim(a), aim(c)])
     await play(a, 0, 0)
-    await both(a, c, '云端', 1)
+    await both(a, c, 'relay', 1)
     await play(c, 1, 0)
-    await both(a, c, '云端', 2)
+    await both(a, c, 'relay', 2)
     await leave(a)
     await c.close()
     console.log('Portable peer without RTC + web host completed relay play')
@@ -181,11 +193,11 @@ try {
     await stalled.goto(hosted)
     await ready(stalled)
     await join(second, await create(stalled))
-    await both(stalled, second, '云端', 0)
+    await both(stalled, second, 'relay', 0)
     assert(counts.get(second).includes('answer'))
     await aim(stalled)
     await play(stalled, 0, 0)
-    await both(stalled, second, '云端', 1)
+    await both(stalled, second, 'relay', 1)
     await leave(stalled)
     await second.locator('#moves').filter({ hasText: '已断开' }).waitFor()
     await Promise.all([stalled.close(), second.close()])
@@ -196,6 +208,7 @@ try {
     await click(d, 'friends')
     await click(d, 'peerAction')
     await d.locator('#peerState.error').waitFor()
+    assert.equal(await d.locator('#peerState').innerText(), '暂时无法联机，请重试或选择「手动联机」。')
     await click(d, 'manualLink')
     await click(d, 'peerAction')
     await d.locator('#friendOutput').waitFor()

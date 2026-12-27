@@ -7,7 +7,10 @@ export const rtcSupported =
   typeof CompressionStream !== 'undefined' &&
   typeof DecompressionStream !== 'undefined'
 const maxLength = 16384
-const failed = '未能直连。请双方换到同一 Wi-Fi 或更换网络，再生成新邀请。'
+// Only these messages are intended for players. Browser errors can contain
+// protocol details that do not tell a player how to get back in the game.
+export class LinkError extends Error {}
+const failed = '没能连上好友，请换个网络后重新邀请。'
 export type Invitation = { id: string; side: Side; moves: number[] }
 type Signal = Invitation & { type: 'offer' | 'answer'; sdp: string }
 
@@ -23,7 +26,7 @@ export function newInvitation(side: Side, moves: number[]): Invitation {
 export async function encodeSignal(data: Signal) {
   const bytes = new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('gzip'))
   const compressed = new Uint8Array(await new Response(bytes).arrayBuffer())
-  if (compressed.length > 12000) throw Error('网络信息过长，请切换网络后重试。')
+  if (compressed.length > 12000) throw new LinkError('暂时无法生成联机码，请换个网络再试。')
   const base64 = btoa(String.fromCharCode(...compressed))
     .replaceAll('+', '-')
     .replaceAll('/', '_')
@@ -71,7 +74,7 @@ export async function decodeSignal(input: string, type: Signal['type']): Promise
       throw Error()
     return { id, side, moves, sdp, type }
   } catch {
-    throw Error(name + '码无效，请粘贴完整的' + name + '码。')
+    throw new LinkError(name + '码无效，请粘贴完整的' + name + '码。')
   }
 }
 
@@ -106,7 +109,7 @@ export class PeerLink {
         clearTimeout(this.timer)
         listener.connected()
       } else if (typeof data === 'string' && data.length <= 256) listener.message(data)
-      else this.fail('收到了无效的对局消息。')
+      else this.fail('棋局无法继续，请重新邀请好友。')
     }
     channel.onerror = channel.onclose = () => this.fail()
     pc.onconnectionstatechange = () => {
@@ -163,7 +166,7 @@ export class PeerLink {
     }
     const sdp = pc.localDescription?.sdp
     if (this.closed || !sdp || !/^a=candidate:/m.test(sdp))
-      throw Error('找不到网络地址，请检查网络或换用浏览器。')
+      throw new LinkError('暂时无法联机，请检查网络或换个浏览器。')
     const { id, side, moves } = this.invitation
     return encodeSignal({ type, id, side, moves, sdp })
   }
@@ -186,7 +189,7 @@ export class PeerLink {
       answer.side !== side ||
       JSON.stringify(answer.moves) !== JSON.stringify(moves)
     )
-      throw Error('应答码与这次邀请不匹配，请好友打开最新邀请。')
+      throw new LinkError('应答码与这次邀请不匹配，请好友打开最新邀请。')
     await this.pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
     if (!this.ready) this.timeout(30000)
   }

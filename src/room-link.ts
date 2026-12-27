@@ -1,4 +1,11 @@
-import { decodeSignal, PeerLink, rtcSupported, type Invitation, type Listener } from './peer.ts'
+import {
+  decodeSignal,
+  LinkError,
+  PeerLink,
+  rtcSupported,
+  type Invitation,
+  type Listener,
+} from './peer.ts'
 import { roomKey, roomOrigin } from './room-config.ts'
 
 type Offer = Invitation & { code?: string }
@@ -13,14 +20,13 @@ type ResponseData = {
 export type Log = { seq: number; items: string[] }
 export type RoomResume = { id: string; seat: string; sent: Log; received: number }
 type Events = Listener & { progress(text: string): void }
-const unreachable = '暂时连不上房间服务，可改用手动直连。'
 const errors = {
   invalid: '邀请信息无效，请重新邀请。',
   taken: '这份邀请已有人使用，请好友重新邀请。',
-  busy: '房间繁忙，请稍后重试或使用手动直连。',
+  busy: '暂时无法联机，请稍后再试。',
   expired: '房间已关闭或邀请已过期，请重新邀请。',
 }
-class RoomError extends Error {}
+const unreachable = rtcSupported ? '暂时无法联机，请重试或选择「手动联机」。' : errors.busy
 export const randomToken = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 export function roomId(input: string) {
@@ -58,7 +64,8 @@ export class Messages {
     for (let i = 0; i < items.length; i++) {
       const next = seq - items.length + i + 1
       if (next <= this.received) continue
-      if (typeof items[i] !== 'string' || items[i].length > 160) throw Error('收到了无效的对局消息。')
+      if (typeof items[i] !== 'string' || items[i].length > 160)
+        throw Error('棋局无法继续，请重新邀请好友。')
       accept(items[i])
       this.received = next
     }
@@ -138,7 +145,7 @@ export class RoomLink {
       })
       if (!res.ok) throw Error()
       const result: ResponseData = await res.json()
-      if (result.error) throw new RoomError(errors[result.error] || errors.invalid)
+      if (result.error) throw new LinkError(errors[result.error] || errors.invalid)
       if (!result.mode) throw Error()
       return result
     } finally {
@@ -152,11 +159,11 @@ export class RoomLink {
       try {
         return await this.rpc(action, payload)
       } catch (e) {
-        if (e instanceof RoomError) throw e
-        if (i || !navigator.onLine) throw Error(unreachable)
+        if (e instanceof LinkError) throw e
+        if (i || !navigator.onLine) throw new LinkError(unreachable)
       }
     }
-    throw Error(unreachable)
+    throw new LinkError(unreachable)
   }
   private makePeer(invitation: Invitation) {
     if (!rtcSupported) return
@@ -199,7 +206,7 @@ export class RoomLink {
     const { offer } = await this.setup('claim')
     if (this.ended) return
     if (!offer || !/^[0-9a-f]{24}$/.test(offer.id) || (offer.side !== 1 && offer.side !== 2))
-      throw Error(errors.invalid)
+      throw new LinkError(errors.invalid)
     prepare(offer)
     this.joined = true
     this.deadline = Date.now() + 90000
@@ -211,10 +218,10 @@ export class RoomLink {
       signal.side !== offer.side ||
       JSON.stringify(signal.moves) !== JSON.stringify(offer.moves)
     )
-      throw Error(errors.invalid)
+      throw new LinkError(errors.invalid)
     const peer = this.makePeer(signal)
     if (!peer) return this.switchToRelay()
-    this.events.progress('正在建立直连…')
+    this.events.progress('正在连接好友…')
     let code: string
     try {
       code = await peer.answer(signal)
@@ -285,7 +292,7 @@ export class RoomLink {
     this.peer?.close()
     this.peer = undefined
     this.freeze(true)
-    this.events.progress('直连不畅，正在切换到云端转发…')
+    this.events.progress('正在准备对局…')
     this.contact = Date.now()
     this.deadline = this.contact + 90000
     this.schedule(0)
@@ -307,7 +314,7 @@ export class RoomLink {
     if (!this.joined) {
       this.joined = true
       this.deadline = Date.now() + 90000
-      this.events.progress('好友已加入，正在建立直连…')
+      this.events.progress('好友已加入，准备开局…')
     }
     if (!this.peer) return this.switchToRelay()
     if (result.answer && !this.attemptDeadline) {
@@ -364,7 +371,7 @@ export class RoomLink {
       // A late signalling error must never freeze a healthy DataChannel.
       if (this.ended) return
       if (this.state !== requested) return
-      if (e instanceof RoomError) return this.fail(e.message)
+      if (e instanceof LinkError) return this.fail(e.message)
       this.failures++
       if (this.live) this.freeze(true)
       else this.events.progress('网络波动，正在重试…')

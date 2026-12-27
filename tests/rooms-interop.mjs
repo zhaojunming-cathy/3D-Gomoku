@@ -3,7 +3,7 @@
 import { chromium, firefox, webkit } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { publicGame } from '../src/room-config.ts'
+import { publicGame, roomOrigin } from '../src/room-config.ts'
 
 const game = process.env.PAGES_LIVE ? publicGame : pathToFileURL(process.cwd() + '/dist/弈境.html').href
 const chrome = await chromium.launch({
@@ -42,6 +42,12 @@ try {
     let a
     try {
       a = await load(chrome, 'en-US', game)
+      let transport
+      a.on('request', (request) => {
+        if (!request.url().startsWith(roomOrigin) || request.method() !== 'POST') return
+        const { action } = request.postDataJSON()
+        if (action === 'direct' || action === 'relay') transport = action
+      })
       await click(a, 'friends')
       await click(a, 'peerAction')
       await a.locator('#friendOutput').waitFor()
@@ -56,18 +62,19 @@ try {
       await waitTurn(b, 1, turn)
       await b.mouse.click(535, 354)
       await waitTurn(a, 2, 'Your turn')
-      const transport = (await a.locator('#moves').innerText()).split(' · ')[0]
-      assert(['Direct', 'Relay'].includes(transport))
+      assert(transport)
+      assert.equal(await a.locator('#moves').innerText(), 'Move 2')
       await click(a, 'settings')
       await click(a, 'options')
       await click(a, 'settingsLanguage')
       await a.locator('#languageChoices [data-lang=zh]').click()
       await click(a, 'cancel')
       await waitTurn(a, 2, '轮到你')
-      assert.match(await a.locator('#moves').innerText(), /2 手/)
+      assert.equal(await a.locator('#moves').innerText(), '2 手')
       await a.waitForTimeout(650)
       await a.mouse.click(496, 391)
       await waitTurn(b, 3, turn)
+      assert.equal(await b.locator('#moves').innerText(), locale === 'ja-JP' ? '3手' : '3수')
       assert.equal(await b.locator('html').getAttribute('lang'), locale.split('-')[0])
       await click(a, 'settings')
       await click(a, 'quit')

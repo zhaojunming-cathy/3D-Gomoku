@@ -234,10 +234,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     )
     if (friend) {
       put(by('mode'), '好友联机')
-      put(
-        by('moves'),
-        (friends.available ? friends.transport : friends.state) + ' · ' + moves.length + ' 手',
-      )
+      if (!friends.available) put(by('moves'), friends.state + ' · ' + moves.length + ' 手')
       put(
         $('#turn b'),
         friends.state ||

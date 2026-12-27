@@ -19,6 +19,22 @@ test('无可用浏览器语言时默认英语', () => {
   assert.equal(preferredLanguage(null, ['fr-FR', 'es', 'de-DE']), 'en')
   assert.equal(preferredLanguage('constructor', []), 'en')
 })
+test('好友联机的四语提示只展示操作和进度', () => {
+  const technical =
+    /Supabase|WebRTC|Cloudflare|Twilio|STUN|\bIP\b|YJ1-[AI]-|直连|云端转发|网络地址|cloud relay|接続情報|クラウド中継|클라우드 중계/i
+  for (const row of phrases) {
+    for (const phrase of row) assert.doesNotMatch(phrase, technical)
+  }
+  const lines = [
+    '选好棋色，把邀请链接发给好友。',
+    '正在准备对局…',
+    '正在连接好友…',
+    '暂时无法联机，请重试或选择「手动联机」。',
+  ]
+  for (const line of lines) {
+    for (const lang of ['en', 'ja', 'ko']) assert.notEqual(translate(line, lang), line)
+  }
+})
 test('词表唯一，四种语言都保留占位符', () => {
   const all = new Set()
   for (const [source, ...locales] of phrases) {
