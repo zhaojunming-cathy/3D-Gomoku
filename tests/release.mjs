@@ -197,7 +197,7 @@ try {
     await page.keyboard.press('Escape')
     assert(await page.locator('#pausePanel').isVisible())
     await page.keyboard.press('Escape')
-    assert(!(await page.locator('dialog').isVisible()))
+    assert.equal(await page.locator('dialog[open]').count(), 0)
     if (url === localFile) assert.deepEqual(requests, [])
     if (url === address) {
       const js = requests.find((x) => x.includes('/res/yijing-'))

@@ -18,12 +18,17 @@ const formats = phrases
       .join('')
     return { row, match: new RegExp('^' + expression + '$') }
   })
+export function languageCode(id: string | null): Language | undefined {
+  if (typeof id !== 'string') return
+  const code = id.trim().toLowerCase().split(/[-_]/)[0]
+  if (Object.hasOwn(languages, code)) return code as Language
+}
 export function preferredLanguage(saved: string | null, preferred: readonly string[]): Language {
   for (const id of [saved, ...preferred]) {
-    const code = id?.toLowerCase().split('-')[0]
-    if (code && Object.hasOwn(languages, code)) return code as Language
+    const code = languageCode(id)
+    if (code) return code
   }
-  return 'zh'
+  return 'en'
 }
 export function translate(source: string, lang: Language): string {
   if (lang === 'zh' || !/\p{Script=Han}/u.test(source)) return source

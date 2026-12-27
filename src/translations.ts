@@ -14,6 +14,8 @@ export const phrases: readonly [string, string, string, string][] = [
   ],
   ['弈境主庭', 'Yijing home', '弈境 ホーム', '이경 홈'],
   ['语言', 'Language', '言語', '언어'],
+  ['自动', 'Auto', '自動', '자동'],
+  ['跟随浏览器', 'Follow browser', 'ブラウザに合わせる', '브라우저 설정 따르기'],
   ['声音', 'Sound', 'サウンド', '소리'],
   ['设置', 'Settings', '設定', '설정'],
   ['弈境 · 灵棋', 'Yijing · Spirit Stones', '弈境 · 霊石', '이경 · 정령의 돌'],

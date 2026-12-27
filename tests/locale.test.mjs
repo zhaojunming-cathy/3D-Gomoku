@@ -5,11 +5,19 @@ import { phrases } from '../src/translations.ts'
 import { study, goalText, teaching, count, keepers } from '../src/journey.ts'
 import { describe } from '../src/notation.ts'
 
-test('优先记住玩家选择，再按浏览器语言匹配', () => {
+test('手动选择优先，自动模式按顺序匹配浏览器语言和地区变体', () => {
   assert.equal(preferredLanguage('ko', ['en-US']), 'ko')
-  assert.equal(preferredLanguage(null, ['fr-CA', 'ja-JP']), 'ja')
+  assert.equal(preferredLanguage(null, ['fr-CA', 'ja-JP', 'en-US']), 'ja')
+  assert.equal(preferredLanguage(null, ['zh-Hant-HK', 'en']), 'zh')
+  assert.equal(preferredLanguage(null, ['zh-TW']), 'zh')
+  assert.equal(preferredLanguage(null, ['ko_KR', 'ja-JP']), 'ko')
+  assert.equal(preferredLanguage('auto', ['de', 'JA-jp', 'zh']), 'ja')
   assert.equal(preferredLanguage('x', ['en-GB']), 'en')
-  assert.equal(preferredLanguage('constructor', []), 'zh')
+})
+test('无可用浏览器语言时默认英语', () => {
+  assert.equal(preferredLanguage(null, []), 'en')
+  assert.equal(preferredLanguage(null, ['fr-FR', 'es', 'de-DE']), 'en')
+  assert.equal(preferredLanguage('constructor', []), 'en')
 })
 test('词表唯一，四种语言都保留占位符', () => {
   const all = new Set()

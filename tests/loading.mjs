@@ -33,6 +33,22 @@ try {
   const snap = async (p, label) =>
     p.screenshot({ path: 'test-output/loading-' + label + '.jpg', quality: 91 })
   const ready = (p) => p.locator('#loading').waitFor({ state: 'hidden', timeout: 50000 })
+  // Delay the app script to catch a flash of untranslated text on slow networks.
+  const arrival = await browser.newPage({ locale: 'fr-FR' })
+  let releaseScript
+  const script = new Promise((resolve) => (releaseScript = resolve))
+  await arrival.route('**/res/yijing-*.js', async (route) => {
+    await script
+    await route.continue()
+  })
+  await arrival.goto(address, { waitUntil: 'commit' })
+  await arrival.locator('#entrances').waitFor({ state: 'attached' })
+  assert(!(await arrival.locator('#entrances').isVisible()))
+  releaseScript()
+  await arrival.locator('#entrances').waitFor()
+  assert.equal(await arrival.locator('html').getAttribute('lang'), 'en')
+  assert.equal(await arrival.locator('#begin').innerText(), 'Journey')
+  await arrival.close()
   // A chapter can be browsed and an early entry cancelled while a common
   // asset is still arriving. Deliberately hold one file to remove test races.
   const mobile = await newPage({ width: 390, height: 844 })

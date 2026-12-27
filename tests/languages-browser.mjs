@@ -1,34 +1,115 @@
-import { chromium } from 'playwright-core'
+import { chromium, firefox, webkit } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: true,
-  args: ['--enable-unsafe-swiftshader'],
-})
+import { publicGame } from '../src/room-config.ts'
+const engine = { firefox, webkit, chromium }[process.env.TEST_ENGINE || 'chromium']
+const browser = await engine.launch(
+  engine === chromium ? { channel: 'chrome', args: ['--enable-unsafe-swiftshader'] } : {},
+)
+const live = !!process.env.PAGES_LIVE
+const url = live ? publicGame : pathToFileURL(process.cwd() + '/dist/弈境.html').href
 const p = await browser.newPage({ locale: 'ko-KR', viewport: { width: 320, height: 568 } })
 const errors = []
 p.on('pageerror', (e) => errors.push(e.message))
 p.on('request', (r) => {
-  if (/^https?:/.test(r.url())) errors.push('Unexpected external request')
+  if (/^https?:/.test(r.url()) && !(live && r.url().startsWith(publicGame)))
+    errors.push('Unexpected external request')
 })
 const click = (id) => p.locator('#' + id).evaluate((el) => el.click())
 const ready = () => p.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
+const choice = (lang) => p.locator('#languageChoices [data-lang="' + lang + '"]')
+const current = () => p.locator('#languageChoices [aria-checked="true"]').getAttribute('data-lang')
+const stored = () => p.evaluate(() => localStorage.getItem('yijing_language'))
+const rendered = () => p.locator('html').getAttribute('lang')
+const choose = async (lang, id = 'language') => {
+  const trigger = p.locator('#' + id)
+  await trigger.click()
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
+  await choice(lang).click()
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+  assert.equal(await current(), lang)
+}
+const setBrowser = (languages, language) =>
+  p.evaluate(
+    ([preferences, primary]) => {
+      Object.defineProperties(navigator, {
+        languages: { configurable: true, value: preferences },
+        language: { configurable: true, value: primary },
+      })
+      dispatchEvent(new Event('languagechange'))
+    },
+    [languages, language],
+  )
 try {
   await p.addInitScript(() => {
     localStorage.setItem('yijing_options', JSON.stringify({ movie: false, mute: true, eco: true }))
   })
-  await p.goto(pathToFileURL(process.cwd() + '/dist/弈境.html').href)
+  await p.goto(url)
   await ready()
-  assert.equal(await p.locator('#language').inputValue(), 'ko')
+  assert.equal(await p.locator('select#language,select#settingsLanguage').count(), 0)
+  assert.equal(await current(), 'auto')
+  assert.equal(await rendered(), 'ko')
+  assert.equal(await stored(), null)
   await p.addStyleTag({
     content: '*,*::before,*::after{animation:none!important;transition:none!important}',
   })
+  await setBrowser(['fr-CA', 'ja-JP', 'en'], 'fr-CA')
+  assert.equal(await rendered(), 'ja')
+  await setBrowser(['fr-CA', 'de-DE'], 'fr-CA')
+  assert.equal(await rendered(), 'en')
+  await setBrowser([], 'zh-TW')
+  assert.equal(await rendered(), 'zh-CN')
+  await setBrowser(undefined, undefined)
+  assert.equal(await rendered(), 'en')
+  assert.equal(await stored(), null)
+  await p.locator('#language').focus()
+  await p.keyboard.press('ArrowDown')
+  assert(await choice('auto').evaluate((el) => document.activeElement === el))
+  await p.keyboard.press('End')
+  await p.keyboard.press('ArrowUp')
+  await p.keyboard.press('Enter')
+  assert.equal(await rendered(), 'ja')
+  assert.equal(await stored(), 'ja')
+  await setBrowser(['de-DE', 'ko-KR'], 'de-DE')
+  assert.equal(await rendered(), 'ja')
+  assert.equal(await p.locator('#browserLanguage').textContent(), '한국어')
+  await choose('auto')
+  assert.equal(await rendered(), 'ko')
+  assert.equal(await stored(), null)
+  await p.locator('#preferences').click()
+  await p.locator('#settingsLanguage').click()
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+    [968, 755],
+    [375, 633],
+    [320, 568],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForFunction(() => {
+      const menu = document.getElementById('languageChoices').getBoundingClientRect()
+      const chip = document.querySelector('.languageValue').getBoundingClientRect()
+      return Math.abs(menu.right - chip.right) < 2 && Math.abs(menu.left + menu.right - innerWidth) < 2
+    })
+  }
+  await p.keyboard.press('ArrowDown')
+  await p.keyboard.press('Escape')
+  await p.locator('#languageMenu').waitFor({ state: 'hidden' })
+  assert.equal(await stored(), null)
+  assert.equal(await p.locator('#settingsLanguage').getAttribute('aria-expanded'), 'false')
+  assert.equal(await p.evaluate(() => document.activeElement?.id), 'settingsLanguage')
+  await p.locator('#settingsLanguage').click()
+  await p.mouse.click(3, 3)
+  assert(await p.locator('#settingsPanel').isVisible())
+  assert(!(await p.locator('#languageMenu').isVisible()))
+  await click('cancel')
   const expected = { zh: '好友联机', en: 'Friends', ja: '友達対局', ko: '친구 대전' }
   for (const [lang, label] of Object.entries(expected)) {
-    await p.selectOption('#language', lang)
+    await choose(lang)
     assert.equal(await p.locator('#friends span').innerText(), label)
-    assert.equal(await p.locator('#settingsLanguage').inputValue(), lang)
+    assert.equal(await stored(), lang)
+    assert.equal(await p.locator('#languageName').getAttribute('lang'), await rendered())
     await click('map')
     const result = await p.evaluate((lang) => {
       const found = new Set(),
@@ -95,16 +176,23 @@ try {
   await click('pair')
   await click('settings')
   await click('options')
-  await p.selectOption('#settingsLanguage', 'en')
+  await choose('en', 'settingsLanguage')
   await click('cancel')
   assert.equal(await p.locator('#mode').innerText(), '2 Players')
   await p.reload()
   await ready()
-  assert.equal(await p.locator('#language').inputValue(), 'en')
-  assert.equal(await p.locator('html').getAttribute('lang'), 'en')
+  assert.equal(await current(), 'en')
+  assert.equal(await rendered(), 'en')
+  await choose('auto')
+  await p.reload()
+  await ready()
+  assert.equal(await stored(), null)
+  assert.equal(await current(), 'auto')
+  assert.equal(await rendered(), 'ko')
   assert.deepEqual(errors, [])
   console.log(
-    'Four languages, 240 study cards at 320px, dialogs, auto-detection, in-game switch and persistence passed',
+    engine.name(),
+    'four languages, 240 cards, keyboard, browser matching, English fallback and manual/auto switching passed',
   )
 } finally {
   await browser.close()

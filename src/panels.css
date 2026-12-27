@@ -1157,6 +1157,51 @@ label {
     display: none;
   }
 }
+/* Keep language, sound and the exit action together on landscape phones. */
+@media (max-height: 460px) and (min-width: 510px) {
+  #menu[data-panel='settings'] {
+    --gap: 9px;
+    width: 592px;
+    padding: 14px 23px 18px;
+  }
+  #menu[data-panel='settings'] #menuTitle {
+    margin: 6px 0 10px;
+    font-size: 23px;
+  }
+  #settingsPanel,
+  #settingsPanel .toggles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+  }
+  #settingsPanel {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  #settingsLanguage,
+  #settingsPanel .toggles,
+  #onlineSwitch {
+    grid-column: 1 / -1;
+  }
+  #settingsPanel .toggles label {
+    min-height: 38px;
+    padding: 0 5px;
+    font-size: 15px;
+  }
+  #settingsPanel .row {
+    gap: 8px;
+  }
+  #settingsPanel .subtle {
+    gap: 4px;
+    padding: 0 3px;
+    font-size: 14px;
+  }
+  #settingsPanel .done {
+    justify-self: center;
+    width: min(100%, 192px);
+    height: 40px;
+    font-size: 17px;
+  }
+}
 @media (max-height: 365px) {
   #studyCard #mapDiagram,
   .replaceNote {

@@ -126,7 +126,7 @@ export async function play(hall: Hall, timber: Promise<ImageBitmap | undefined>)
   await Promise.all([renderer.compileAsync(scene, rig.camera), wood])
   hall.progress(96, '请君入局')
   performance.mark('shaders-ready')
-  const modal = document.querySelector('dialog')!
+  const modal = hall.dialog
   let last = performance.now()
   document.addEventListener('visibilitychange', () => {
     last = performance.now()

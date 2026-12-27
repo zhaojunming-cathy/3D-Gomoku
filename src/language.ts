@@ -1,4 +1,5 @@
-import { languages, preferredLanguage, translate } from './locale.ts'
+import { languageCode, preferredLanguage, translate } from './locale.ts'
+import { languageMenu } from './language-menu'
 
 const setting = 'yijing_language'
 function stored() {
@@ -8,7 +9,17 @@ function stored() {
     return null
   }
 }
-let current = preferredLanguage(stored(), navigator.languages ?? [navigator.language])
+function browserLanguages() {
+  try {
+    if (navigator.languages?.length) return navigator.languages
+  } catch {}
+  try {
+    if (navigator.language) return [navigator.language]
+  } catch {}
+  return []
+}
+let manual = languageCode(stored())
+let current = preferredLanguage(manual ?? null, browserLanguages())
 // Store source strings against the text and attribute nodes that are still
 // on screen. Replacing a panel releases its old labels automatically.
 const originals = new WeakMap<Node, string>()
@@ -33,7 +44,7 @@ export function original(el: Element, name: string) {
   return attr ? (originals.get(attr) ?? attr.value) : ''
 }
 export function paintLabels(el: Element) {
-  if (el.matches('script,style,option[lang]')) return
+  if (el.matches('script,style,[translate="no"]')) return
   for (const name of ['title', 'aria-label', 'placeholder', 'alt', 'label']) {
     const attr = el.getAttributeNode(name)
     if (attr) paint(attr)
@@ -44,27 +55,24 @@ export function paintLabels(el: Element) {
   }
 }
 export function installLanguages() {
-  const selectors = document.querySelectorAll<HTMLSelectElement>('#language,#settingsLanguage')
+  const update = languageMenu((choice) => {
+    manual = choice === 'auto' ? undefined : choice
+    try {
+      if (manual) localStorage.setItem(setting, manual)
+      else localStorage.removeItem(setting)
+    } catch {}
+    render()
+  })
   function render() {
+    const browser = preferredLanguage(null, browserLanguages())
+    current = manual ?? browser
+    update(manual ?? 'auto', browser)
     document.documentElement.lang = current === 'zh' ? 'zh-CN' : current
-    selectors.forEach((el) => (el.value = current))
     paintLabels(document.querySelector('title')!)
     paint(document.querySelector('meta[name=description]')!.getAttributeNode('content')!)
     paintLabels(document.body)
   }
-  for (const el of selectors) {
-    for (const [id, name] of Object.entries(languages)) {
-      const option = new Option(name, id)
-      option.lang = id
-      el.add(option)
-    }
-    el.onchange = () => {
-      current = preferredLanguage(el.value, [])
-      try {
-        localStorage.setItem(setting, current)
-      } catch {}
-      render()
-    }
-  }
+  window.addEventListener('languagechange', render)
   render()
+  document.getElementById('lobby')!.removeAttribute('aria-busy')
 }

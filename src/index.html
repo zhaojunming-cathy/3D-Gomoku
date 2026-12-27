@@ -89,13 +89,19 @@
         </symbol>
       </defs>
     </svg>
-    <main id="lobby" aria-label="弈境主庭">
+    <main id="lobby" aria-label="弈境主庭" aria-busy="true">
       <div id="titleArt"></div>
       <div class="petals" aria-hidden="true"></div>
       <div class="topButtons">
-        <label class="languagePicker round" data-i="globe" title="语言">
-          <select id="language" aria-label="语言"></select>
-        </label>
+        <button
+          id="language"
+          class="round"
+          data-i="globe"
+          title="语言"
+          aria-haspopup="menu"
+          aria-controls="languageChoices"
+          aria-expanded="false"
+        ></button>
         <button id="titleSound" class="round" data-i="sound" title="声音"></button>
         <button id="preferences" class="round" data-i="settings" title="设置"></button>
       </div>
@@ -343,10 +349,20 @@
         <small id="saveInfo"></small>
       </section>
       <section id="settingsPanel" hidden>
-        <label class="languageSetting"
-          ><span>语言</span
-          ><select id="settingsLanguage" aria-label="语言"></select
-        ></label>
+        <button
+          id="settingsLanguage"
+          class="languageSetting"
+          aria-haspopup="menu"
+          aria-controls="languageChoices"
+          aria-expanded="false"
+        >
+          <span>语言</span>
+          <span class="languageValue">
+            <span id="languageAuto">自动</span>
+            <span id="languageName" translate="no"></span>
+            <i data-i="down" aria-hidden="true"></i>
+          </span>
+        </button>
         <div class="toggles">
           <label>游戏音效<input type="checkbox" id="sfx" checked /></label>
           <label>背景琴曲<input type="checkbox" id="music" checked /></label>
@@ -413,6 +429,14 @@
           ><button class="plaque" id="proceed">重新开局</button>
         </div>
       </section>
+    </dialog>
+    <dialog id="languageMenu" aria-label="语言">
+      <div id="languageChoices" role="menu" aria-label="语言">
+        <button data-lang="auto" role="menuitemradio" tabindex="-1">
+          <i aria-hidden="true" data-i="globe"></i>
+          <span>跟随浏览器<small id="browserLanguage" translate="no"></small></span>
+        </button>
+      </div>
     </dialog>
     <section id="collection" aria-label="云庭造型册" hidden>
       <div id="studioPad" aria-label="拖动旋转，滚轮或双指缩放"></div>
