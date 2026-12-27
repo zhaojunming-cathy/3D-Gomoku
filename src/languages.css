@@ -428,7 +428,7 @@
     font-size: 14px;
   }
   :root:not(:lang(zh)) .banner small {
-    font-size: 10px;
+    font-size: 11px;
   }
   :root:not(:lang(zh)) #chapter span {
     min-width: 0;
@@ -578,7 +578,7 @@
     width: 29%;
   }
   :root:not(:lang(zh)) #studyCard :is(p, small) {
-    font-size: clamp(10px, 2.84vw, 12px);
+    font-size: clamp(11px, 2.84vw, 12px);
     line-height: 1.22;
     white-space: normal;
   }
@@ -642,7 +642,7 @@
     font-size: 12px;
   }
   :root:not(:lang(zh)) #menu #opponents small {
-    font-size: 10px;
+    font-size: 11px;
   }
   :root:not(:lang(zh)) #menu #opponents button .avatar {
     max-width: 36px;

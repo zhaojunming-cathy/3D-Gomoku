@@ -34,6 +34,14 @@ export async function play(hall: Hall, timber: Promise<ImageBitmap | undefined>)
   // in the test build and avoid round-trips on a player's first frame.
   renderer.debug.checkShaderErrors = TEST_MODE
   stage.appendChild(renderer.domElement)
+  renderer.domElement.addEventListener(
+    'webglcontextlost',
+    (event) => {
+      event.preventDefault()
+      hall.failure('画面中断，请重新进入以恢复棋局。')
+    },
+    { once: true },
+  )
   const budget = new FrameBudget()
   let quality = hall.options.eco ? 0 : 1
   budget.resize(quality, innerWidth, innerHeight, devicePixelRatio)
@@ -114,7 +122,7 @@ export async function play(hall: Hall, timber: Promise<ImageBitmap | undefined>)
   })
   resize(hall.options.eco ? 0 : 1)
   const ui = wire(game, renderer, hall)
-  const studio = makeStudio(renderer, scene, game)
+  const studio = makeStudio(renderer, scene, game, () => hall.syncGameplay())
   addEventListener('resize', () => resize())
   // Warm the first board without touching the saved game or fetching a celebration.
   game.reset([])

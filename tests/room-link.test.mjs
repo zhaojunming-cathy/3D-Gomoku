@@ -49,3 +49,44 @@ test('跳号、过长或畸形消息不会污染进度', () => {
     assert.throws(() => m.receive(log, () => {}))
   assert.equal(m.received, 0)
 })
+
+import { newRoomCode, wireId, publicBase } from '../src/invite.ts'
+test('数字码保留前导零、接受四位分组和全角，长链接继续有效', () => {
+  for (const code of [
+    '00342178',
+    '0034-2178',
+    '００３４　２１７８',
+    '#room=00342178',
+    'https://play.example/game/#room=00342178',
+    'https://www.crazygames.com/game/example?yjRoom=00342178',
+  ])
+    assert.equal(roomId(code), '00342178')
+  for (const code of [
+    '0034',
+    '003421789',
+    '+00342178',
+    '00342178#seat=1',
+    '0034\n2178',
+    'file://a#room=00342178',
+  ])
+    assert.equal(roomId(code), undefined)
+  for (let i = 0; i < 100; i++) {
+    const code = newRoomCode()
+    assert.match(code, /^\d{8}$/)
+    assert.match(wireId(code), /^[a-f0-9]{32}$/)
+  }
+  const old = randomToken()
+  assert.equal(wireId(old), old)
+})
+test('换域名、端口和目录后分享实际游戏路径，离线使用指定备用站点', () => {
+  const base = 'https://new.example/game/'
+  for (const url of [
+    'file:///tmp/index.html',
+    'http://localhost:8080/',
+    'https://127.0.0.1:5000/',
+    'http://[::1]/',
+  ])
+    assert.equal(publicBase(new URL(url), base), base)
+  for (const url of ['https://demo.example/gomoku/', 'http://192.168.0.2:4000/games/play.html'])
+    assert.equal(publicBase(new URL(url + '?token=ignored#map'), base), url)
+})

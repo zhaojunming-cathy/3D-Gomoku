@@ -86,6 +86,7 @@ export class Hall {
       !!g &&
         this.active &&
         !this.dialog.open &&
+        by('collection').hidden &&
         !g.endedGame &&
         !g.frozen &&
         (g.mode !== 'friend' || this.friends.available),
@@ -100,7 +101,8 @@ export class Hall {
     sfx: true,
     mute: false,
     movie: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-    eco: false,
+    // Start conservatively on low-memory devices; saved preferences win.
+    eco: ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4,
     land: -1,
     fox: 0,
     side: 1 as Side,
@@ -209,6 +211,8 @@ export class Hall {
   }
   failure(message: string) {
     this.loadFailed = true
+    this.audio.platformMuted = true
+    this.audio.update()
     this.home()
     by('loading').hidden = false
     put(by('step'), message)

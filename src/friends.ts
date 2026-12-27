@@ -5,14 +5,14 @@ import { other, type Side } from './rules.ts'
 import { sideName } from './journey.ts'
 import { FriendRound, type Packet, type Action } from './friend-round.ts'
 import { decodeSignal, LinkError, newInvitation, PeerLink, rtcSupported, type Listener } from './peer.ts'
-import { RoomLink, randomToken, roomId, type RoomResume } from './room-link.ts'
-import { publicGame } from './room-config.ts'
+import { RoomLink, roomId, type RoomResume } from './room-link.ts'
+import { newRoomCode, publicBase } from './invite.ts'
 import qrcode from 'qrcode-generator'
 
 const input = () => $<HTMLTextAreaElement>('#friendInput')
 const output = () => $<HTMLTextAreaElement>('#friendOutput')
-const publicPage =
-  location.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+const base = publicBase(new URL(location.href), SHARE_BASE)
+const publicPage = publicBase(new URL(location.href), '') !== ''
 const resumeKey = 'yijing_friend_return'
 type Saved = {
   time: number
@@ -57,6 +57,12 @@ export class Friends {
     by('peerReset').onclick = () => this.setup(this.hosting, this.manual)
     by('copySignal').onclick = () => void this.copy(this.shareText)
     by('copyCode').onclick = () => void this.copy(this.code)
+    by('roomDigits').onclick = () => void this.copy(this.code)
+    input().onkeydown = (e) => {
+      if (e.key !== 'Enter' || e.isComposing || e.shiftKey || this.manual || this.hosting) return
+      e.preventDefault()
+      if (!by('peerAction').hidden && !button('peerAction').disabled) button('peerAction').click()
+    }
     by('showQR').onclick = () => this.toggleQR()
     by('shareRoom').onclick = async () => {
       try {
@@ -116,7 +122,7 @@ export class Friends {
         !saved ||
         Date.now() - saved.time > 90000 ||
         !roomId(saved.room.id) ||
-        !roomId(saved.room.seat)
+        !/^[a-f0-9]{32}$/.test(saved.room.seat)
       )
         return
       this.open()
@@ -190,7 +196,7 @@ export class Friends {
             : '也可以直接打开好友发来的邀请链接。',
     )
     put(by('inLabel'), '好友的邀请')
-    attribute(input(), 'placeholder', manual ? '粘贴邀请链接或邀请码' : '粘贴邀请链接或房间码')
+    attribute(input(), 'placeholder', manual ? '粘贴邀请链接或邀请码' : '输入 8 位房间码或粘贴邀请链接')
     plate(
       by('peerAction'),
       host
@@ -225,6 +231,8 @@ export class Friends {
       this.link?.close()
       this.link = undefined
     }
+    by('roomDigits').hidden = true
+    by('roomDigits').textContent = ''
     this.code = this.shareText = input().value = output().value = ''
   }
 
@@ -262,12 +270,12 @@ export class Friends {
 
   private async copy(value: string) {
     const attempt = this.attempt
-    output().value = value
     try {
       await navigator.clipboard.writeText(value)
       if (attempt === this.attempt) this.status('已复制，请私发给好友。')
     } catch {
       if (attempt !== this.attempt) return
+      output().value = value
       output().focus()
       output().select()
       this.status('请手动复制选中的内容。')
@@ -277,7 +285,7 @@ export class Friends {
   private async automatic() {
     const attempt = ++this.attempt
     const saved = this.returning
-    const id = saved?.room.id ?? (this.hosting ? randomToken() : roomId(input().value))
+    const id = saved?.room.id ?? (this.hosting ? newRoomCode() : roomId(input().value))
     if (!id) {
       this.status('请粘贴完整的邀请链接或房间码。', true)
       return
@@ -319,18 +327,19 @@ export class Friends {
       round = new FriendRound(this.side, moves)
       await link.host(newInvitation(round.side, moves))
       if (attempt !== this.attempt) return
-      const base = publicPage ? location.origin + location.pathname : publicGame
-      this.shareText = output().value = base + '#room=' + id
-      this.code = 'YJ2-' + id
+      this.code = link.id
+      this.shareText = output().value = base + '#room=' + link.id
+      by('roomDigits').hidden = false
+      by('roomDigits').textContent = link.id.slice(0, 4) + ' ' + link.id.slice(4)
       by('outgoing').hidden = false
       by('showQR').hidden = this.shareText.length > 1024
-      by('copyCode').hidden = publicPage
+      by('copyCode').hidden = false
       by('shareRoom').hidden = typeof navigator.share !== 'function'
       put($('#copySignal span'), '复制链接')
       put(by('outLabel'), '邀请链接 · 10 分钟内有效')
       put(
         by('friendTip'),
-        '你执' + sideName(round.side) + '。把链接发给一位好友，保持本页打开，加入后自动开局。',
+        '你执' + sideName(round.side) + '。只把房间码或链接告诉一位好友，保持本页打开。',
       )
       this.status('等待好友加入…')
     } catch (e) {

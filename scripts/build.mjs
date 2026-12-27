@@ -3,9 +3,19 @@ import fs from 'node:fs'
 import { basename } from 'node:path'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
+import { publicGame } from '../src/room-config.ts'
 import { packModel } from '../src/modelBytes.ts'
 import { pieces } from '../src/score-data.ts'
 import { sliceModel } from './modelSlices.mjs'
+const fallback = new URL(process.env.GAME_PUBLIC_URL || publicGame)
+if (
+  !/^https?:$/.test(fallback.protocol) ||
+  fallback.username ||
+  fallback.password ||
+  fallback.search ||
+  fallback.hash
+)
+  throw Error('GAME_PUBLIC_URL must be a plain HTTP(S) deployment URL')
 const target = process.argv[2] ?? '--all'
 if (!['--all', '--test', '--web', '--offline'].includes(target)) throw Error('Unknown build: ' + target)
 const test = target === '--test'
@@ -103,6 +113,7 @@ async function edition(web) {
     define: {
       TIMBER_CODE: JSON.stringify(timber.outputFiles[0].text),
       WORKER_CODE: JSON.stringify(worker.outputFiles[0].text),
+      SHARE_BASE: JSON.stringify(fallback.href),
       TEST_MODE: JSON.stringify(test),
       FILES: JSON.stringify(files),
     },

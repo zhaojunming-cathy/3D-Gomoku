@@ -15,6 +15,14 @@ export class Sound {
   playing = false
   frozen = false
   constructor() {
+    // On iOS, a foregrounded AudioContext can require a fresh user gesture.
+    document.addEventListener(
+      'touchend',
+      () => {
+        if (this.playing && this.ctx?.state !== 'running') this.unlock()
+      },
+      { passive: true },
+    )
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.music.pause()

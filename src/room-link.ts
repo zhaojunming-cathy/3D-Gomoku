@@ -1,3 +1,5 @@
+import { newRoomCode, wireId } from './invite.ts'
+export { roomId } from './invite.ts'
 import {
   decodeSignal,
   LinkError,
@@ -29,12 +31,6 @@ const errors = {
 const unreachable = rtcSupported ? '暂时无法联机，请重试或选择「手动联机」。' : errors.busy
 export const randomToken = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
-export function roomId(input: string) {
-  return /^(?:https?:\/\/[^#\s]+#room=|#room=|YJ2-)?([a-f0-9]{32})$/i
-    .exec(input.trim())?.[1]
-    .toLowerCase()
-}
-
 // Each player owns one small append-only sequence. Relay snapshots may overlap
 // with the last few DataChannel packets, including an undo or a rematch.
 export class Messages {
@@ -75,7 +71,7 @@ export class Messages {
 // Only setup and recovery use REST. A successful WebRTC game uses no cloud
 // polling. A blocked UDP path can still play via a bounded per-seat mailbox.
 export class RoomLink {
-  readonly id: string
+  id: string
   private seat: string
   private events: Events
   private messages: Messages
@@ -139,7 +135,7 @@ export class RoomLink {
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         redirect: 'error',
-        body: JSON.stringify({ room_id: this.id, seat_key: this.seat, action, payload }),
+        body: JSON.stringify({ room_id: wireId(this.id), seat_key: this.seat, action, payload }),
         signal: ac.signal,
         keepalive: closing,
       })
@@ -195,7 +191,24 @@ export class RoomLink {
     }
     if (this.ended) return
     this.registered = true
-    await this.setup('create', { ...invitation, code })
+    // A reserved code is rejected atomically by the room primary key.
+    // Network retries keep their id and seat. Only a rejected new code is redrawn.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await this.setup('create', { ...invitation, code })
+        break
+      } catch (error) {
+        if (
+          this.ended ||
+          attempt >= 3 ||
+          this.id.length !== 8 ||
+          !(error instanceof LinkError) ||
+          error.message !== errors.invalid
+        )
+          throw error
+        this.id = newRoomCode()
+      }
+    }
     if (this.ended) return
     this.waitingSince = Date.now()
     this.deadline = this.waitingSince + 600000

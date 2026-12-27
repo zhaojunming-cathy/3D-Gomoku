@@ -241,7 +241,12 @@ function collection(scene: T.Scene): [string, Exhibit[]][] {
   ]
 }
 
-export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Match) {
+export function makeStudio(
+  renderer: T.WebGLRenderer,
+  world: T.Scene,
+  game: Match,
+  stateChanged: () => void,
+) {
   const get = (id: string) => document.getElementById(id)!
   const panel = get('collection'),
     pad = get('studioPad'),
@@ -450,6 +455,7 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
     game.hover = -1
     scene.background ??= paper()
     panel.hidden = false
+    stateChanged()
     document.body.classList.add('studying')
     orbit.enabled = true
     show(index)
@@ -459,6 +465,7 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
     request++
     orbit.enabled = false
     panel.hidden = true
+    stateChanged()
     setSpin(false)
     document.body.classList.remove('studying')
   }

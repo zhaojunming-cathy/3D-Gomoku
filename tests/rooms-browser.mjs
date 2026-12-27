@@ -92,7 +92,9 @@ const create = async (p) => {
   await click(p, 'peerAction')
   await p.locator('#friendOutput').waitFor()
   const url = await p.locator('#friendOutput').inputValue()
-  assert.ok(url.startsWith(hosted + '#room=') && /[a-f0-9]{32}$/.test(url))
+  assert.ok(url.startsWith(hosted + '#room=') && /#room=\d{8}$/.test(url))
+  assert.equal((await p.locator('#roomDigits').innerText()).replace(/\s/g, ''), url.slice(-8))
+  assert.ok(await p.locator('#copyCode').isVisible())
   return url
 }
 const leave = async (p) => {
@@ -171,8 +173,8 @@ try {
     await ready(c)
     await click(c, 'friends')
     await click(c, 'joinTab')
-    await c.locator('#friendInput').fill(next)
-    await click(c, 'peerAction')
+    await c.locator('#friendInput').fill(next.slice(-8, -4) + ' ' + next.slice(-4))
+    await c.locator('#friendInput').press('Enter')
     await both(a, c, 'relay', 0)
     await Promise.all([aim(a), aim(c)])
     await play(a, 0, 0)

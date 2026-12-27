@@ -47,7 +47,7 @@ try {
   releaseScript()
   await arrival.locator('#entrances').waitFor()
   assert.equal(await arrival.locator('html').getAttribute('lang'), 'en')
-  assert.equal(await arrival.locator('#begin').innerText(), 'Journey')
+  assert.equal(await arrival.locator('#begin').innerText(), 'Play Puzzles')
   await arrival.close()
   // A chapter can be browsed and an early entry cancelled while a common
   // asset is still arriving. Deliberately hold one file to remove test races.

@@ -605,7 +605,7 @@ header {
     font-size: 15px;
   }
   .banner small {
-    font-size: 10px;
+    font-size: 11px;
   }
   #turn {
     bottom: calc(var(--bottom) + 66px);
@@ -633,7 +633,7 @@ header {
     width: 46px;
   }
   .banner small {
-    font-size: 10px;
+    font-size: 11px;
     margin-top: 1px;
   }
   .banner:after {
@@ -676,7 +676,7 @@ header {
     width: 45px;
   }
   #turn small {
-    font-size: 10px;
+    font-size: 11px;
     margin: 0;
   }
   #guide {
@@ -762,7 +762,7 @@ header {
     font-size: 16px;
   }
   #turn small {
-    font-size: 10px;
+    font-size: 11px;
   }
   #guide:not(.speaking):has(span:not(:empty)),
   #guide.speaking {
@@ -845,7 +845,7 @@ header {
     width: 45px;
   }
   #turn small {
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0;
     max-width: 112px;
     white-space: normal;
@@ -880,7 +880,7 @@ header {
     width: 42px;
   }
   .banner small {
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0;
   }
   .dock {
