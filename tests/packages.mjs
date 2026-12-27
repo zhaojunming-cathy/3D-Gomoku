@@ -20,6 +20,12 @@ for (const doc of [home, offline]) {
   ])
     assert(!doc.includes(slot), 'Unfilled slot ' + slot)
 }
+for (const edition of [text, offline]) {
+  assert(
+    !/deepseek|\/api\/(?:move|status)|sb_secret_|service_role/i.test(edition),
+    'Local provider or private credential in static output',
+  )
+}
 const links = new Set(
   [...text.matchAll(/res\/([a-z0-9]+-[A-Za-z0-9]+\.(?:js|mp3|webp|yj))/g)].map((m) => m[1]),
 )

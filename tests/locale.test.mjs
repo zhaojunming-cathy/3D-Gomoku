@@ -1,0 +1,59 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { translate, preferredLanguage } from '../src/locale.ts'
+import { phrases } from '../src/translations.ts'
+import { study, goalText, teaching, count, keepers } from '../src/journey.ts'
+import { describe } from '../src/notation.ts'
+
+test('优先记住玩家选择，再按浏览器语言匹配', () => {
+  assert.equal(preferredLanguage('ko', ['en-US']), 'ko')
+  assert.equal(preferredLanguage(null, ['fr-CA', 'ja-JP']), 'ja')
+  assert.equal(preferredLanguage('x', ['en-GB']), 'en')
+  assert.equal(preferredLanguage('constructor', []), 'zh')
+})
+test('词表唯一，四种语言都保留占位符', () => {
+  const all = new Set()
+  for (const [source, ...locales] of phrases) {
+    assert(!all.has(source), source)
+    all.add(source)
+    const fields = source.match(/\{[ns]\}/g)?.length ?? 0
+    for (const localized of locales) {
+      assert(localized.trim())
+      const slots = [...localized.matchAll(/\$(\d)/g)].map((m) => Number(m[1])).sort()
+      assert.deepEqual(
+        slots,
+        Array.from({ length: fields }, (_, i) => i + 1),
+        localized,
+      )
+    }
+  }
+})
+test('全关卡、教学与复盘、动态提示均有多语言显示', () => {
+  const lines = [
+    '第 5 关 梅开五瓣 3 星',
+    '第一卷 · 阿绯',
+    '好友联机 · 你执白',
+    '保留当前 21 手，你仍执黑。请把新邀请发给原来的好友。',
+    '第 23 手',
+    '换色再战 · 你执白',
+    '好友想撤回 2 手',
+    '你执白。把链接发给一位好友，保持本页打开，加入后自动开局。',
+    '黑棋斜向连成长连，取胜。',
+    '黑方 3　∶　2 白方',
+    '★ 2 / 36　总进度 4 / 60 关',
+    '将替换「第 03 关 · 梅开五瓣」的进度，已得星数和战绩会保留。',
+  ]
+  for (const k of keepers) lines.push(...Object.values(k), k.name + '思考中…', k.name + '胜')
+  for (let key = 0; key < count; key++) {
+    const s = study(key)
+    lines.push(s.title, s.kind, goalText(s), teaching(s))
+    const moves = [...s.start, ...s.line]
+    for (let i = 0; i <= s.line.length; i++) lines.push(describe(moves, i, s.start.length, s).text)
+  }
+  for (const line of lines) {
+    assert.equal(translate(line, 'zh'), line)
+    for (const lang of ['ko', 'en']) assert.doesNotMatch(translate(line, lang), /\p{Script=Han}/u, line)
+    assert(translate(line, 'ja').length)
+  }
+  assert.equal(translate('白棋纵向连成五子，取胜。', 'en'), 'White makes five vertically and wins.')
+})

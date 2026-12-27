@@ -1,8 +1,11 @@
 import type { Side } from './rules.ts'
 
-// Only network discovery uses a public service. No room database, signalling
-// endpoint, TURN credentials or media tracks are needed.
-const stun = 'stun:stun.cloudflare.com:3478'
+// Independent STUN providers. A network blocking one must not block the other.
+export const stun = ['stun:stun.cloudflare.com:3478', 'stun:global.stun.twilio.com:3478']
+export const rtcSupported =
+  typeof RTCPeerConnection !== 'undefined' &&
+  typeof CompressionStream !== 'undefined' &&
+  typeof DecompressionStream !== 'undefined'
 const maxLength = 16384
 const failed = '未能直连。请双方换到同一 Wi-Fi 或更换网络，再生成新邀请。'
 export type Invitation = { id: string; side: Side; moves: number[] }
@@ -72,7 +75,7 @@ export async function decodeSignal(input: string, type: Signal['type']): Promise
   }
 }
 
-type Listener = {
+export type Listener = {
   connected(): void
   message(data: string): void
   unstable(value: boolean): void
@@ -80,7 +83,7 @@ type Listener = {
 }
 
 export class PeerLink {
-  private pc = new RTCPeerConnection({ iceServers: [{ urls: stun }] })
+  private pc = new RTCPeerConnection({ iceServers: stun.map((urls) => ({ urls })) })
   private channel = this.pc.createDataChannel('yijing-v1', { negotiated: true, id: 0 })
   private listener: Listener
   private invitation: Invitation
@@ -134,13 +137,24 @@ export class PeerLink {
     const { pc } = this
     if (pc.iceGatheringState !== 'complete') {
       await new Promise<void>((resolve) => {
+        let grace = 0
         const done = () => {
           clearTimeout(timer)
+          clearTimeout(grace)
+          pc.onicecandidate = null
           pc.onicegatheringstatechange = null
           this.finishGathering = undefined
           resolve()
         }
-        const timer = window.setTimeout(done, 8000)
+        const timer = window.setTimeout(done, 3600)
+        // Non-trickle peers still need a moment for the other interface or
+        // address family. Do not wait out a blocked provider's full timeout.
+        const check = () => {
+          if (!grace && / typ srflx\b/.test(pc.localDescription?.sdp ?? ''))
+            grace = window.setTimeout(done, 450)
+        }
+        pc.onicecandidate = check
+        check()
         this.finishGathering = done
         pc.onicegatheringstatechange = () => {
           if (pc.iceGatheringState === 'complete') done()

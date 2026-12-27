@@ -143,6 +143,7 @@ export type Round = {
   hinted?: boolean
   rewound?: boolean
   online?: boolean
+  master?: boolean
 }
 export function challenge(key: number | string): Round {
   const s = study(key)

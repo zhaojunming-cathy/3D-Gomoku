@@ -4,9 +4,15 @@ import { spawn } from 'node:child_process'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { play, validTurn } from './opponent.mjs'
+import { roomOrigin } from '../src/room-config.ts'
 const env = fileURLToPath(new URL('.env.local', import.meta.url))
 if (existsSync(env)) process.loadEnvFile(env)
-const key = process.env.DEEPSEEK_API_KEY
+const key = process.env.DEEPSEEK_API_KEY?.trim()
+// These controls and the endpoint are absent from both static distributions.
+const rival =
+  '<button id="optionalAI" data-name="DeepSeek" data-endpoint="/api/move" data-i="stars"><span><b>顶级 AI 高手</b> · DeepSeek<small>仅本机 · 发送棋谱，按 API 用量计费</small></span></button>'
+const toggle =
+  '<label id="onlineSwitch" hidden>本局使用联网高手<input type="checkbox" id="llm" /></label>'
 const webRoot = new URL('../dist/web/', import.meta.url)
 const gameFile = new URL('index.html', webRoot)
 const mime = {
@@ -27,7 +33,9 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data:; img-src 'self' data:; connect-src 'self'; worker-src blob:; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data:; img-src 'self' data:; connect-src 'self' " +
+      roomOrigin +
+      "; worker-src blob:; frame-ancestors 'none'",
   )
   const send = (code, data) => {
     res.writeHead(code, { 'Content-Type': 'application/json' })
@@ -36,7 +44,9 @@ const server = http.createServer(async (req, res) => {
   if (req.headers.host !== host) return send(403, {})
   const compressed = /\bgzip\b/.test(req.headers['accept-encoding'] || '')
   if (req.method === 'GET' && ['/', '/index.html'].includes(req.url)) {
-    const html = readFileSync(gameFile)
+    const html = readFileSync(gameFile, 'utf8')
+      .replace('<!--LOCAL_RIVAL-->', key ? rival : '')
+      .replace('<!--LOCAL_TOGGLE-->', key ? toggle : '')
     if (compressed) res.setHeader('Content-Encoding', 'gzip')
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Vary: 'Accept-Encoding' })
     res.end(compressed ? gzipSync(html, { level: 4 }) : html)
@@ -87,8 +97,12 @@ const server = http.createServer(async (req, res) => {
     busy = true
     next = Date.now() + 1100
     try {
-      send(200, await play(body, key))
+      const ac = new AbortController()
+      res.once('close', () => ac.abort())
+      const reply = await play(body, key, fetch, ac.signal)
+      if (!res.destroyed) send(200, reply)
     } catch (err) {
+      if (res.destroyed) return
       const reason =
         err.name === 'TimeoutError'
           ? 'timeout'

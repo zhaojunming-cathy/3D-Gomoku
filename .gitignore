@@ -9,3 +9,5 @@ test-output/
 dist/test.html
 
 __pycache__/
+
+supabase/.temp/

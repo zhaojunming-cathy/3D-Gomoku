@@ -25,6 +25,7 @@ import { Fox } from './fox'
 import { Magic } from './effects'
 import { CameraRig } from './view'
 import { Sound } from './audio'
+import { localRival } from './local-rival'
 export type FriendStart = Omit<Round, 'mode'> & { mode: 'friend' }
 export type Mode = Round['mode'] | 'intro' | 'rival' | 'friend'
 export const asPoint = (i: number) => (i >= 0 ? new V(xOf(i), 0, zOf(i)) : new V())
@@ -101,10 +102,11 @@ export class Match {
   frozen = false
   reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   online = false
+  master = false
   remote = false
   networkInfo = ''
   setOnline(enabled: boolean) {
-    this.online = enabled
+    this.online = !!localRival && this.master && enabled
     this.networkInfo = ''
     if (!enabled) {
       this.abort?.abort()
@@ -189,7 +191,8 @@ export class Match {
     this.puzzle = round.mode === 'puzzle' ? study(round.key!) : undefined
     this.human = this.puzzle?.side ?? round.side
     this.difficulty = this.puzzle?.fox ?? round.fox
-    this.online = !!round.online && round.mode === 'game' && this.human === 1
+    this.master = !!localRival && round.mode === 'game' && !!round.master
+    this.online = this.master && !!round.online
     this.usedHint = !!round.hinted
     this.rewound = !!round.rewound
     if (this.cinema && this.puzzle?.limit === 1 && !this.puzzle.defend) this.fx.prepare(this.human)
@@ -202,17 +205,19 @@ export class Match {
     this.say(
       round.played?.length
         ? '接着上一手吧。'
-        : round.mode === 'pair'
-          ? '黑方先行，我来观棋。'
-          : this.puzzle?.key === 0
-            ? '瞧，金色花印亮了！'
-            : this.puzzle?.defend
-              ? '我来进攻，你来守。'
-              : this.puzzle
-                ? '你执' + sideName(this.human) + '，请落子。'
-                : this.human === 2
-                  ? '我执黑，先行一步。'
-                  : this.keeper.greeting,
+        : this.online
+          ? '请赐教。'
+          : round.mode === 'pair'
+            ? '黑方先行，我来观棋。'
+            : this.puzzle?.key === 0
+              ? '瞧，金色花印亮了！'
+              : this.puzzle?.defend
+                ? '我来进攻，你来守。'
+                : this.puzzle
+                  ? '你执' + sideName(this.human) + '，请落子。'
+                  : this.human === 2
+                    ? '我执黑，先行一步。'
+                    : this.keeper.greeting,
       3.35,
     )
     if (this.mode !== 'pair' && this.next !== this.human) void this.think()
@@ -223,6 +228,7 @@ export class Match {
     this.puzzle = undefined
     this.usedHint = this.rewound = false
     this.human = 1
+    this.master = false
     if (mode !== 'game') {
       this.online = false
       this.difficulty = 0
@@ -534,6 +540,55 @@ export class Match {
       this.intent = choice ?? candidates(this.board, 2, this.next)[0]?.i ?? -1
       return
     }
+    if (this.online && localRival && !this.demo) {
+      const ctrl = (this.abort = new AbortController())
+      const timeout = setTimeout(() => ctrl.abort(), 11000)
+      this.remote = true
+      this.change()
+      let why = '连接失败'
+      try {
+        const response = await fetch(localRival.endpoint, {
+          redirect: 'error',
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ moves: this.moves, lang: document.documentElement.lang.split('-')[0] }),
+          signal: ctrl.signal,
+        })
+        const reply = await response.json()
+        if (seq !== this.requestId) return
+        if (this.abort !== ctrl) throw Error()
+        if (!response.ok) {
+          const reason: Record<string, string> = {
+            busy: '请求频繁',
+            balance: '余额不足',
+            timeout: '超时',
+            auth: '密钥无效',
+            invalid: '落点无效',
+          }
+          if (Object.hasOwn(reason, reply.reason)) why = reason[reply.reason]
+          throw Error('remote')
+        }
+        if (!Number.isInteger(reply.i) || reply.i < 0 || reply.i >= 225 || this.board[reply.i]) {
+          why = '落点无效'
+          throw Error('illegal')
+        }
+        this.intent = reply.i
+        this.aiWords = String(reply.text || '').slice(0, 64)
+        this.networkInfo = localRival.name + ' · 高手落子'
+        return
+      } catch {
+        if (this.abort === ctrl)
+          this.networkInfo = (ctrl.signal.aborted ? '超时' : why) + ' · 本手由本地 AI 选择'
+      } finally {
+        clearTimeout(timeout)
+        if (this.abort === ctrl) {
+          this.remote = false
+          this.abort = undefined
+          this.change()
+        }
+      }
+    }
+    if (seq !== this.requestId) return
     const moves = level >= 3 ? await this.search() : candidates(this.board, level, this.next)
     if (seq !== this.requestId) return
     if (!moves.length) {
@@ -548,52 +603,6 @@ export class Match {
           ? 1
           : 0
     this.intent = moves[pick].i
-    if (this.online && !this.demo) {
-      const ctrl = (this.abort = new AbortController())
-      const timeout = setTimeout(() => ctrl.abort(), 5200)
-      this.remote = true
-      this.change()
-      let why = '连接失败'
-      const choices = moves.slice(0, 5).map((m) => m.i)
-      try {
-        const response = await fetch('/api/move', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ moves: this.moves, choices }),
-          signal: ctrl.signal,
-        })
-        const reply = await response.json()
-        if (this.abort !== ctrl) return
-        if (!response.ok) {
-          const reason: Record<string, string> = {
-            busy: '请求频繁',
-            balance: '余额不足',
-            timeout: '超时',
-            auth: '密钥无效',
-            invalid: '落点无效',
-          }
-          if (Object.hasOwn(reason, reply.reason)) why = reason[reply.reason]
-          throw Error('remote')
-        }
-        if (!choices.includes(reply.i)) {
-          why = '落点无效'
-          throw Error('illegal')
-        }
-        this.intent = reply.i
-        this.aiWords = String(reply.text || '').slice(0, 28)
-        this.networkInfo = '本手由 DeepSeek 选择'
-      } catch {
-        if (this.abort === ctrl)
-          this.networkInfo = (ctrl.signal.aborted ? '超时' : why) + ' · 本手由本地 AI 选择'
-      } finally {
-        clearTimeout(timeout)
-        if (this.abort === ctrl) {
-          this.remote = false
-          this.abort = undefined
-          this.change()
-        }
-      }
-    }
   }
   reframe() {
     // Refit the current shot if a player turns the phone during a summoning.

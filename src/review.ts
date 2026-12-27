@@ -1,3 +1,4 @@
+import { put, attribute, original } from './language'
 import type { Match } from './game'
 import { sideName } from './journey'
 import { describe } from './notation'
@@ -41,15 +42,19 @@ export class Review {
   open(g: Match) {
     this.game = g
     by('versions').hidden = !g.puzzle
-    by('replayName').textContent =
+    put(
+      by('replayName'),
       g.puzzle?.title ??
-      (g.mode === 'friend'
-        ? '好友联机'
-        : g.mode === 'pair'
-          ? '同屏双人'
-          : g.demo
-            ? '灵兽降临'
-            : '与' + g.keeper.name + '对弈')
+        (g.mode === 'friend'
+          ? '好友联机'
+          : g.mode === 'pair'
+            ? '同屏双人'
+            : g.demo
+              ? '灵兽降临'
+              : g.master
+                ? '顶级 AI 高手'
+                : '与' + g.keeper.name + '对弈'),
+    )
     this.select(!!g.puzzle && !g.solved)
   }
   private select(example: boolean) {
@@ -76,11 +81,11 @@ export class Review {
     const reached = this.moves.slice(0, g.base + ply)
     const info = describe(this.moves, ply, g.base, g.puzzle)
     preview('reviewBoard', reached, { from: g.base, points: info.points, line: info.won })
-    by('playCount').textContent = ply + ' / ' + max
+    put(by('playCount'), ply + ' / ' + max)
     const lastSide = reached.length % 2 === 1 ? 1 : 2
-    by('stoneName').textContent = ply === 0 ? '开局' : sideName(lastSide) + '棋 · 第 ' + ply + ' 手'
+    put(by('stoneName'), ply === 0 ? '开局' : sideName(lastSide) + '棋 · 第 ' + ply + ' 手')
     by('stoneName').className = ply === 0 ? '' : lastSide === 1 ? 'dark' : 'pale'
-    by('commentary').textContent = info.text
+    put(by('commentary'), info.text)
     button('earlier').disabled = ply === 0
     button('later').disabled = ply === max
     if (ply === max) this.stop()
@@ -89,9 +94,13 @@ export class Review {
   }
   private label() {
     const b = by('follow')
-    b.title = this.timer ? '暂停播放' : this.n === +this.slider.max ? '从头播放' : '自动播放'
+    attribute(
+      b,
+      'title',
+      this.timer ? '暂停播放' : this.n === +this.slider.max ? '从头播放' : '自动播放',
+    )
     setIcon(b, this.timer ? 'pause' : 'play')
-    b.lastElementChild!.textContent = b.title
+    put(b.lastElementChild!, original(b, 'title'))
   }
   stop() {
     if (!this.timer) return

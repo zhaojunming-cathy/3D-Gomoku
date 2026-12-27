@@ -1,3 +1,4 @@
+import { attribute, put, original } from './language'
 import {
   createElement,
   Play,
@@ -29,6 +30,9 @@ import {
   Focus,
   Link2,
   Copy,
+  Share2,
+  QrCode,
+  Globe2,
   Flag,
 } from 'lucide'
 import { file } from './files'
@@ -63,6 +67,9 @@ const icons: Record<string, typeof Eye> = {
   turn: Repeat2,
   link: Link2,
   copy: Copy,
+  share: Share2,
+  qr: QrCode,
+  globe: Globe2,
   flag: Flag,
 }
 export const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!
@@ -74,7 +81,7 @@ export function setIcon(el: HTMLElement, key: string) {
   const icon = createElement(icons[key])
   icon.setAttribute('aria-hidden', 'true')
   el.prepend(icon)
-  if (el.title) el.setAttribute('aria-label', el.title)
+  if (el.title) attribute(el, 'aria-label', original(el, 'title'))
 }
 const vector = (id: string, box: string) =>
   '<svg aria-hidden="true" viewBox="' +
@@ -84,7 +91,7 @@ const vector = (id: string, box: string) =>
   '"/></svg>'
 export function plate(el: HTMLElement, label: string) {
   el.innerHTML = vector('silk', '0 0 320 64') + '<span></span>'
-  el.lastElementChild!.textContent = label
+  put(el.lastElementChild!, label)
 }
 export function stars(n: number) {
   return (
@@ -124,7 +131,7 @@ export function ornaments() {
 }
 let timer = 0
 export function notice(message: string) {
-  by('notice').textContent = message
+  put(by('notice'), message)
   by('notice').hidden = false
   clearTimeout(timer)
   timer = window.setTimeout(() => (by('notice').hidden = true), 2200)

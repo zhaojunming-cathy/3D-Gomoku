@@ -6,13 +6,19 @@ import { gzipSync } from 'node:zlib'
 import { packModel } from '../src/modelBytes.ts'
 import { sliceModel } from './modelSlices.mjs'
 const test = process.argv.includes('--test')
+// qrcode-generator ships its copyright and MIT declaration in the source header.
+const qrNotice = fs
+  .readFileSync('node_modules/qrcode-generator/dist/qrcode.mjs', 'utf8')
+  .match(/^\/\/ (Copyright .*Kazuhiko Arase.*)$/m)?.[1]
+if (!qrNotice) throw Error('Missing QR generator attribution')
 const notices = ['three', 'lucide', 'fflate']
   .map((pkg) => fs.readFileSync('node_modules/' + pkg + '/LICENSE', 'utf8'))
   .join('\n')
+  .replace(/^Copyright .*three\.js authors$/m, '$&\n' + qrNotice + ' (QR Code Generator for JavaScript)')
 const template = fs.readFileSync('src/index.html', 'utf8')
 const css = (
   await transform(
-    ['skin', 'panels', 'board', 'style']
+    ['skin', 'panels', 'board', 'style', 'languages']
       .map((name) => fs.readFileSync('src/' + name + '.css', 'utf8'))
       .join('\n'),
     { loader: 'css', minify: true },
@@ -138,7 +144,8 @@ async function edition(web) {
     .replace(/^[ \t]*<!--PRELOAD-->/m, () => preloads)
     .replace('<!--APP-->', () => blobs.join('') + script)
     .replace('</body>', () => '<!--' + notices + '--></body>')
-  if (/sk-[0-9a-f]{32}/i.test(out + js)) throw Error('Unexpected private credential in output')
+  if (/sk-[a-z0-9_-]{28,}|sb_secret_|service_role|deepseek|\/api\/(?:move|status)/i.test(out + js))
+    throw Error('Private credentials or a local-only endpoint in static output')
   if (web) {
     fs.mkdirSync('dist/web/res', { recursive: true })
     for (const [name, data] of outputs) fs.writeFileSync('dist/web/' + name, data)

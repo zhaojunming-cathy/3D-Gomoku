@@ -15,6 +15,7 @@ const errors = []
 mkdirSync('test-output', { recursive: true })
 const page = async (mobile = false) => {
   const p = await browser.newPage({
+    locale: 'zh-CN',
     viewport: mobile ? { width: 390, height: 844 } : { width: 1140, height: 720 },
     hasTouch: mobile,
     isMobile: mobile,
@@ -88,6 +89,7 @@ try {
   const storage = await a.evaluate(() => JSON.stringify(localStorage))
   await click(a, 'friends')
   await shot(a, 'host')
+  await click(a, 'manualLink')
   await click(a, 'hostWhite')
   const link = await exchange(a)
   assert(link.startsWith(hosted + '#invite=YJ1-I-'))
@@ -133,17 +135,20 @@ try {
   await place(a, 1, 0)
   assert.match(await a.locator('#moves').innerText(), /已断开 · 1 手/)
   await click(a, 'reconnect')
+  await click(a, 'manualLink')
   const resume = await exchange(a)
   const c = await page()
   await c.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
   await c.goto(portable)
   await ready(c)
   await click(c, 'friends')
+  await click(c, 'manualLink')
   // A cancelled attempt must not repopulate the next invitation dialog.
   await click(c, 'peerAction')
   await click(c, 'cancel')
   await click(c, 'new')
   await click(c, 'duelFriends')
+  await click(c, 'manualLink')
   const localCode = await exchange(c)
   assert.match(localCode, /^YJ1-I-[a-zA-Z0-9_-]+$/)
   await click(c, 'copySignal')

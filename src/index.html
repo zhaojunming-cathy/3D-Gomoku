@@ -93,6 +93,9 @@
       <div id="titleArt"></div>
       <div class="petals" aria-hidden="true"></div>
       <div class="topButtons">
+        <label class="languagePicker round" data-i="globe" title="语言">
+          <select id="language" aria-label="语言"></select>
+        </label>
         <button id="titleSound" class="round" data-i="sound" title="声音"></button>
         <button id="preferences" class="round" data-i="settings" title="设置"></button>
       </div>
@@ -262,15 +265,11 @@
           <button data-side="1"><i class="relic black"></i>执黑先行</button>
           <button data-side="2"><i class="relic white"></i>执白后行</button>
         </div>
-        <label id="optionalAI" hidden
-          ><input id="deepseek" type="checkbox" />请 DeepSeek 选点<span
-            >发送棋谱及候选点，按 API 用量计费</span
-          ></label
-        >
         <div class="row">
           <button class="plaque ivory" data-mode="pair">同屏双人</button
           ><button class="plaque" data-mode="game">开始对弈</button>
         </div>
+        <!--LOCAL_RIVAL-->
         <small class="replaceNote"></small>
         <button id="duelFriends" class="subtle" data-i="link">好友联机</button>
       </section>
@@ -287,8 +286,20 @@
         <div class="exchange" id="outgoing" hidden>
           <label for="friendOutput" id="outLabel"></label>
           <textarea id="friendOutput" rows="2" spellcheck="false" readonly></textarea>
+          <canvas id="roomQR" hidden aria-label="扫码加入对局"></canvas>
           <div class="row">
             <button id="copySignal" class="chip" data-i="copy"><span>复制邀请码</span></button>
+            <button id="shareRoom" class="chip" data-i="share" hidden>分享</button>
+            <button
+              id="showQR"
+              class="subtle"
+              data-i="qr"
+              aria-controls="roomQR"
+              aria-expanded="false"
+              hidden
+            >
+              二维码
+            </button>
             <button id="copyCode" class="subtle" hidden>只复制码</button>
           </div>
         </div>
@@ -306,10 +317,11 @@
         </div>
         <button id="peerAction" class="plaque">生成邀请</button>
         <div id="peerState" role="status" aria-live="polite"></div>
-        <button id="peerReset" class="subtle" data-i="replay" hidden>重新开始</button>
-        <small id="peerPrivacy"
-          >使用 Cloudflare 公共 STUN。直连可能向对方显示你的 IP 地址，请只和信任的好友交换连接码。</small
-        >
+        <div class="friendTools">
+          <button id="peerReset" class="subtle" data-i="replay" hidden>重新开始</button>
+          <button id="manualLink" class="subtle" data-i="link"><span>手动直连</span></button>
+        </div>
+        <small id="peerPrivacy"></small>
       </section>
       <section id="scenePanel" hidden>
         <button id="auto" class="automatic" data-i="stars">随对手和章节变换</button>
@@ -331,12 +343,16 @@
         <small id="saveInfo"></small>
       </section>
       <section id="settingsPanel" hidden>
+        <label class="languageSetting"
+          ><span>语言</span
+          ><select id="settingsLanguage" aria-label="语言"></select
+        ></label>
         <div class="toggles">
           <label>游戏音效<input type="checkbox" id="sfx" checked /></label>
           <label>背景琴曲<input type="checkbox" id="music" checked /></label>
           <label>胜局演出<input type="checkbox" id="movie" checked /></label>
           <label>省电画面<input type="checkbox" id="eco" /></label>
-          <label id="onlineSwitch" hidden>本局使用 DeepSeek<input type="checkbox" id="llm" /></label>
+          <!--LOCAL_TOGGLE-->
         </div>
         <div class="row">
           <button class="subtle" data-i="help" id="how">玩法</button
@@ -354,7 +370,7 @@
           <dd>过关得一星。不用提示、不悔棋各加一星。首关金色花印免费，重试可重新争星。</dd>
           <dt>好友联机</dt>
           <dd>
-            一方邀请，另一方发回应答码。双方保留原页面，邀请方填入应答码后直连。悔棋和换色再战需要好友同意。断线后可从当前棋盘重新邀请。
+            分享一次链接，好友点开加入。优先直连，失败时转发棋步。房间服务不可用时，双方可选手动直连交换两次码。悔棋和再战需要同意。断线可从原局重新邀请。
           </dd>
           <dt>看棋</dt>
           <dd>

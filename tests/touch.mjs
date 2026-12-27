@@ -13,6 +13,7 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage({
+    locale: 'zh-CN',
     viewport: { width: 375, height: 633 },
     isMobile: true,
     hasTouch: true,

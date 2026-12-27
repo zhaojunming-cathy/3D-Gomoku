@@ -23,7 +23,7 @@ try {
   })
   const errors = []
   const newPage = async (viewport = { width: 1280, height: 800 }) => {
-    const p = await browser.newPage({ viewport })
+    const p = await browser.newPage({ locale: 'zh-CN', viewport })
     p.on('pageerror', (e) => errors.push(e.message))
     p.setDefaultTimeout(15000)
     await p.addInitScript(() => localStorage.setItem('yijing_options', '{"mute":true}'))

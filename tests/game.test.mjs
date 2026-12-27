@@ -72,21 +72,34 @@ test('搜索不修改棋局且候选均可用', () => {
   assert.deepEqual(copy, b)
   assert.equal(rank(readBoard([]), 1)[0].i, 112)
 })
-test('服务端只发送棋谱，拒绝候选外的落点', async () => {
-  const body = { moves: [0], choices: [1, 17] }
-  assert.equal(validTurn(body), true)
-  for (const m of [[0, 0], [225], ['bad'], [3, 4]]) assert.equal(validTurn({ ...body, moves: m }), false)
-  const fake = (i) => async (url, req) => {
+test('本机高手独立选择黑白落子，只发送合法棋谱和限定语言', async () => {
+  assert.equal(validTurn({ moves: [] }), true)
+  for (const moves of [[0, 0], [225], ['bad'], [0, 30, 1, 31, 2, 32, 3, 33, 4]])
+    assert.equal(validTurn({ moves }), false)
+  assert.equal(validTurn({ moves: [], lang: 'other' }), false)
+  const fake = (moves, i, side) => async (url, req) => {
     assert.equal(new URL(url).host, 'api.deepseek.com')
+    assert.equal(req.redirect, 'error')
     const data = JSON.parse(req.body)
-    assert.deepEqual(JSON.parse(data.messages[1].content), body)
+    assert.deepEqual(JSON.parse(data.messages[1].content), { moves })
+    assert.ok(data.messages[0].content.includes('执' + side))
+    assert.ok(data.messages[0].content.includes('English'))
+    assert.equal(data.response_format.type, 'json_object')
     return {
       ok: true,
-      json: () => ({ choices: [{ message: { content: JSON.stringify({ i, text: '轮到我啦。' }) } }] }),
+      json: () => ({ choices: [{ message: { content: JSON.stringify({ i, text: 'Your move.' }) } }] }),
     }
   }
-  assert.equal((await play({ ...body, other: 'local' }, 'test', fake(17))).i, 17)
-  await assert.rejects(play(body, 'test', fake(8)))
+  for (const [moves, side] of [
+    [[], '黑'],
+    [[112], '白'],
+    [[112, 97], '黑'],
+  ]) {
+    const body = { moves, lang: 'en', prompt: 'ignored', choices: [2] }
+    assert.equal((await play(body, 'test', fake(moves, 140, side))).i, 140)
+    for (const invalid of [225, -1, null, 1.1, '5', ...moves])
+      await assert.rejects(play(body, 'test', fake(moves, invalid, side)), { reason: 'invalid' })
+  }
 })
 test('上游请求失败只保留安全的状态标记，不回传原始消息', async () => {
   for (const [status, reason] of [
@@ -95,7 +108,7 @@ test('上游请求失败只保留安全的状态标记，不回传原始消息',
     [429, 'busy'],
     [502, 'unavailable'],
   ]) {
-    const body = { moves: [112], choices: [111, 113, 97] }
+    const body = { moves: [112] }
     const mock = async (_url, options) => {
       assert.equal(JSON.parse(options.body).model, 'deepseek-flash')
       assert.equal(options.redirect, 'error')

@@ -1,3 +1,4 @@
+import { put, attribute, paintLabels } from './language'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { model, part, loadModel, ready } from './models'
@@ -309,7 +310,7 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
   function setSpin(on: boolean) {
     orbit.autoRotate = on
     spin.setAttribute('aria-pressed', String(on))
-    spin.lastChild!.textContent = on ? '停止' : '环绕'
+    put(spin.lastChild!, on ? '停止' : '环绕')
   }
   function fit() {
     const area = pad.getBoundingClientRect()
@@ -358,7 +359,7 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
     orbit.maxDistance = d * (aim ? 5 : 2.3)
     orbit.minDistance = d * (aim ? 0.34 : 0.213)
     inspectButton.setAttribute('aria-pressed', String(!!aim))
-    inspectButton.textContent = aim ? '全身' : '特写'
+    put(inspectButton, aim ? '全身' : '特写')
     orbit.update(0)
     shadeLabels()
     shadow.position.y = -size.y * 0.5 - 0.003
@@ -371,13 +372,13 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
       chosen === 3 && changePose ? 'travel' : chosen === 4 ? 'dragon' : chosen === 5 ? 'phoenix' : null
     const seq = ++request
     if (need && !ready(need)) {
-      get('itemNote').textContent = '请稍候，正在迎接' + entries[chosen].name + '…'
+      put(get('itemNote'), '请稍候，正在迎接' + entries[chosen].name + '…')
       void loadModel(need)
         .then(() => {
           if (seq === request && !panel.hidden) show(chosen, changePose)
         })
         .catch(() => {
-          if (seq === request) get('itemNote').textContent = '未能载入，请再试一次。'
+          if (seq === request) put(get('itemNote'), '未能载入，请再试一次。')
         })
       return
     }
@@ -414,9 +415,9 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
     })
     const size = new T.Box3().setFromObject(g, true).getSize(new V())
     g.scale.setScalar(4.69 / Math.max(...size.toArray()))
-    get('pageIndex').textContent = String(index + 1).padStart(2, '0') + ' / ' + entries.length
-    get('itemName').textContent = exhibit.name
-    get('itemNote').textContent = posed ? exhibit.alternateNote! : exhibit.note
+    put(get('pageIndex'), String(index + 1).padStart(2, '0') + ' / ' + entries.length)
+    put(get('itemName'), exhibit.name)
+    put(get('itemNote'), posed ? exhibit.alternateNote! : exhibit.note)
     picker.selectedIndex = index
     menu.forEach((el, j) => el.setAttribute('aria-current', String(j === index)))
     menu[index].scrollIntoView({ block: 'nearest' })
@@ -424,21 +425,23 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
   }
   for (const [heading, items] of collection(world)) {
     const section = document.createElement('h3')
-    section.textContent = heading
+    put(section, heading)
     const buttons = document.createElement('div')
     buttons.className = 'items'
     get('catalogue').append(section, buttons)
     const options = document.createElement('optgroup')
-    options.label = heading
+    attribute(options, 'label', heading)
     picker.add(options)
     for (const item of items) {
       const i = entries.push(item) - 1
       const btn = document.createElement('button')
-      btn.textContent = item.name
+      put(btn, item.name)
       btn.onclick = () => show(i)
       buttons.append(btn)
       menu.push(btn)
-      options.append(new Option(item.name))
+      const entry = new Option(item.name, String(i))
+      paintLabels(entry)
+      options.append(entry)
     }
   }
   const open = () => {

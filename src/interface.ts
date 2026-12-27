@@ -1,3 +1,5 @@
+import { attribute, put, paintLabels } from './language'
+import { localRival } from './local-rival'
 import * as T from 'three'
 import { aimingLens } from './lens'
 import { V, clamp } from './art'
@@ -19,7 +21,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     target = new V()
   const views = Array.from(camera.querySelectorAll<HTMLElement>('[data-view]'))
   canvas.tabIndex = -1
-  canvas.setAttribute('aria-label', '十五路五子棋棋盘，拖动环视，点交叉点落子')
+  attribute(canvas, 'aria-label', '十五路五子棋棋盘，拖动环视，点交叉点落子')
   by('skip').onclick = () => game.skip()
   by('freeze').onclick = () => game.toggleFreeze()
   by('again').onclick = () => game.replay()
@@ -46,65 +48,84 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     const pair = game.mode === 'pair'
     const friend = game.mode === 'friend'
     const side = winner === 1 ? '墨灵' : '玉兔'
-    $('#result small').textContent = s
-      ? (campaign ? '第 ' + digits(Number(s.key) + 1) + ' 关 · ' : '') + s.title
-      : winner
-        ? (winner === 1 ? '玄澜破云' : '曦羽燎原') + ' · ' + game.moves.length + ' 手'
-        : '不分伯仲'
-    $('#result strong').textContent = s
-      ? solved
-        ? game.held
-          ? '守阵成功'
-          : final
-            ? journal.cleared === count
-              ? '五境通关'
-              : '星河破局'
-            : '破局成功'
-        : game.phase === 'limit'
-          ? '手数用尽'
-          : '惜败'
-      : winner
-        ? side + '胜'
-        : '和棋'
+    put(
+      $('#result small'),
+      s
+        ? (campaign ? '第 ' + digits(Number(s.key) + 1) + ' 关 · ' : '') + s.title
+        : winner
+          ? (winner === 1 ? '玄澜破云' : '曦羽燎原') + ' · ' + game.moves.length + ' 手'
+          : '不分伯仲',
+    )
+    put(
+      $('#result strong'),
+      s
+        ? solved
+          ? game.held
+            ? '守阵成功'
+            : final
+              ? journal.cleared === count
+                ? '五境通关'
+                : '星河破局'
+              : '破局成功'
+          : game.phase === 'limit'
+            ? '手数用尽'
+            : '惜败'
+        : winner
+          ? side + '胜'
+          : '和棋',
+    )
     by('resultMark').hidden = !(solved || (pair && winner)) || game.demo
-    by('resultMark').textContent = s ? (score === 3 ? '圆满' : '过关') : '胜'
+    put(by('resultMark'), s ? (score === 3 ? '圆满' : '过关') : '胜')
     by('medals').hidden = !s || !solved
     by('medals').innerHTML = s && solved ? stars(score) : ''
+    paintLabels(by('medals'))
     const record = journal.rivals[game.difficulty]
-    by('verdict').textContent = s
-      ? solved
-        ? !campaign
-          ? '连续破局 ' + journal.streak() + ' 天 · 明日再会'
-          : score === 3
-            ? game.used +
-              ' 手完成 · ' +
-              (journal.cleared === count ? '五卷通关' : journal.earned + ' 星已收集')
-            : (game.usedHint ? '未用提示可加一星' : '') +
-              (game.usedHint && game.rewound ? ' · ' : '') +
-              (game.rewound ? '不悔棋可加一星' : '')
-        : teaching(s)
-      : pair
-        ? '黑方 ' + journal.pair.wins + '　∶　' + journal.pair.losses + ' 白方'
-        : game.demo
-          ? '五子相连，灵兽降临。'
-          : (winner === 0 ? '和棋' : solved ? '你赢了' : game.keeper.name + '胜') +
-            ' · ' +
-            record.wins +
-            ' 胜 ' +
-            record.losses +
-            ' 负 ' +
-            record.draws +
-            ' 和'
+    put(
+      by('verdict'),
+      s
+        ? solved
+          ? !campaign
+            ? '连续破局 ' + journal.streak() + ' 天 · 明日再会'
+            : score === 3
+              ? game.used +
+                ' 手完成 · ' +
+                (journal.cleared === count ? '五卷通关' : journal.earned + ' 星已收集')
+              : (game.usedHint ? '未用提示可加一星' : '') +
+                (game.usedHint && game.rewound ? ' · ' : '') +
+                (game.rewound ? '不悔棋可加一星' : '')
+          : teaching(s)
+        : pair
+          ? '黑方 ' + journal.pair.wins + '　∶　' + journal.pair.losses + ' 白方'
+          : game.demo
+            ? '五子相连，灵兽降临。'
+            : (winner === 0 ? '和棋' : solved ? '你赢了' : game.keeper.name + '胜') +
+              ' · ' +
+              record.wins +
+              ' 胜 ' +
+              record.losses +
+              ' 负 ' +
+              record.draws +
+              ' 和',
+    )
+    if (game.master)
+      put(
+        by('verdict'),
+        (winner === 0 ? '和棋' : solved ? '你赢了' : '高手获胜') +
+          ' · ' +
+          (game.online ? localRival!.name : '本地 AI'),
+      )
     if (friend) {
       const resigned = friends.round?.resigned
-      if (resigned) $('#result small').textContent = sideName(resigned) + '方认输'
-      by('verdict').textContent =
+      if (resigned) put($('#result small'), sideName(resigned) + '方认输')
+      put(
+        by('verdict'),
         (winner ? (solved ? '你赢了' : '好友获胜') : '平分秋色') +
-        ' · ' +
-        (friends.state || '你执' + sideName(game.human))
+          ' · ' +
+          (friends.state || '你执' + sideName(game.human)),
+      )
     }
     by('again').hidden = !game.win
-    $('#review span').textContent = s && !solved ? '看解法' : '复盘'
+    put($('#review span'), s && !solved ? '看解法' : '复盘')
     by('improve').hidden = !s || !solved || score === 3
     by('resultsList').hidden = game.demo || friend
     by('leave').hidden = !!s && !campaign
@@ -159,75 +180,97 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     const intro = s?.key === 0 || mode === 'intro'
     face(by('portrait'), game.demo ? 0 : game.difficulty)
     by('portrait').classList.toggle('pair', pair || friend)
-    by('mode').textContent = s
-      ? (typeof s.key === 'number' ? digits(s.key + 1) + ' · ' : '') + s.title
-      : mode === 'intro'
-        ? '墨灵唤龙'
-        : mode === 'rival'
-          ? '玉兔引凤'
-          : pair
-            ? '同屏双人'
-            : keeper.name + ' · ' + keeper.rank
-    by('moves').textContent = s
-      ? s.kind + ' · ' + (game.remaining > 0 ? goalText(s, game.remaining) : '最后一手')
-      : (mode === 'game' ? (game.online ? 'DeepSeek · ' : '本地 AI · ') : '') + moves.length + ' 手'
+    put(
+      by('mode'),
+      s
+        ? (typeof s.key === 'number' ? digits(s.key + 1) + ' · ' : '') + s.title
+        : mode === 'intro'
+          ? '墨灵唤龙'
+          : mode === 'rival'
+            ? '玉兔引凤'
+            : pair
+              ? '同屏双人'
+              : game.master
+                ? '顶级 AI 高手'
+                : keeper.name + ' · ' + keeper.rank,
+    )
+    put(
+      by('moves'),
+      s
+        ? s.kind + ' · ' + (game.remaining > 0 ? goalText(s, game.remaining) : '最后一手')
+        : (mode === 'game' ? (game.online ? localRival!.name + ' · ' : '本地 AI · ') : '') +
+            moves.length +
+            ' 手',
+    )
     $('#turn i').className = 'relic ' + (side === 1 ? 'black' : 'white')
-    $('#turn b').textContent =
+    put(
+      $('#turn b'),
       phase === 'thinking'
-        ? keeper.name + '思考中…'
+        ? (game.online ? localRival!.name : keeper.name) + '思考中…'
         : phase === 'flying'
           ? side === 1
             ? '墨灵落子'
             : '玉兔落子'
           : pair
             ? sideName(side) + '方落子'
-            : '轮到你 · ' + sideName(side) + '棋'
-    $('#turn small').textContent = game.remote
-      ? '正在等待 DeepSeek'
-      : game.networkInfo ||
-        (phase === 'ready' && game.message && !intro
-          ? '上一手 · ' + game.message
-          : s
-            ? keeper.name + ' · ' + (s.defend ? '守住棋路' : '挑战中')
-            : pair
-              ? '轮流落子'
-              : game.demo
-                ? ''
-                : game.human === 1
-                  ? '你执黑 · 先手'
-                  : '你执白 · 后手')
+            : '轮到你 · ' + sideName(side) + '棋',
+    )
+    put(
+      $('#turn small'),
+      game.remote
+        ? '正在思考…'
+        : game.networkInfo ||
+            (phase === 'ready' && game.message && !intro
+              ? '上一手 · ' + game.message
+              : s
+                ? keeper.name + ' · ' + (s.defend ? '守住棋路' : '挑战中')
+                : pair
+                  ? '轮流落子'
+                  : game.demo
+                    ? ''
+                    : game.human === 1
+                      ? '你执黑 · 先手'
+                      : '你执白 · 后手'),
+    )
     if (friend) {
-      by('mode').textContent = '好友联机'
-      by('moves').textContent =
-        (friends.available ? '直连' : friends.state) + ' · ' + moves.length + ' 手'
-      $('#turn b').textContent =
+      put(by('mode'), '好友联机')
+      put(
+        by('moves'),
+        (friends.available ? friends.transport : friends.state) + ' · ' + moves.length + ' 手',
+      )
+      put(
+        $('#turn b'),
         friends.state ||
-        (phase === 'flying'
-          ? sideName(side) + '棋落子'
-          : game.next === game.human
-            ? '轮到你'
-            : '等待好友')
-      $('#turn small').textContent =
+          (phase === 'flying'
+            ? sideName(side) + '棋落子'
+            : game.next === game.human
+              ? '轮到你'
+              : '等待好友'),
+      )
+      put(
+        $('#turn small'),
         '你执' +
-        sideName(game.human) +
-        ' · ' +
-        (friends.connected ? '好友执' + sideName(game.human === 1 ? 2 : 1) : '可重连')
+          sideName(game.human) +
+          ' · ' +
+          (friends.connected ? '好友执' + sideName(game.human === 1 ? 2 : 1) : '可重连'),
+      )
     }
-    $('#talk b').textContent = game.demo ? '阿绯' : keeper.name
-    $('#talk span').textContent = by('caption').textContent = game.speech
+    put($('#talk b'), game.demo ? '阿绯' : game.online ? localRival!.name : keeper.name)
+    put($('#talk span'), game.speech)
+    put(by('caption'), game.speech)
     talk.hidden = !game.speech || endedGame
     by('turn').hidden = guide.hidden = by('tools').hidden = endedGame
     by('restart').hidden = !s
-    by('reconnect').hidden = !friend || friends.connected
+    by('reconnect').hidden = !friend || friends.available
     by('hint').hidden = friend || pair || intro || mode === 'rival'
     by('rivals').hidden = friend || pair || !!s || game.demo
     by('swap').hidden = !pair
     button('hint').disabled = phase !== 'ready' || game.marked >= 0
     button('undo').disabled = friend ? !friends.canAsk : !game.canUndo
-    by('undo').hidden = friend && !friends.connected
+    by('undo').hidden = friend && !friends.available
     by('skip').hidden = by('freeze').hidden = !playingMovie
     by('photoHint').hidden = !game.frozen
-    $('#freeze span').textContent = game.frozen ? '继续' : '定格'
+    put($('#freeze span'), game.frozen ? '继续' : '定格')
     setIcon(by('freeze'), game.frozen ? 'play' : 'pause')
     document.body.classList.toggle('movie', playingMovie)
     document.body.classList.toggle('finished', endedGame && !playingMovie)
@@ -236,35 +279,38 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
       camera.hidden = true
       if (!playingMovie) result()
     }
-    $('#guide span').textContent = friend
-      ? !friends.connected
-        ? '棋局已保留 · 点重连'
-        : ''
-      : phase !== 'ready'
-        ? ''
-        : intro
-          ? game.hint < 0
-            ? '试试悔棋，先连成活四'
-            : moves.length === game.base
-              ? '点金色花印，先连成四子'
-              : '点另一端的花印，连五唤龙'
-          : mode === 'rival'
-            ? '试着封住四只玉兔的一端'
-            : game.marked >= 0
-              ? '金色花印是建议落点'
-              : s
-                ? s.defend
-                  ? '封住对手所有成五点'
-                  : s.key === 1
-                    ? touch.matches
-                      ? '长按放大瞄准，松手落子'
-                      : '再接一子，横向连五'
-                    : s.key === 2
-                      ? '留意斜线中间的缺口'
-                      : ''
-                : !moves.length
-                  ? '点交叉点落子 · 拖动环视'
-                  : ''
+    put(
+      $('#guide span'),
+      friend
+        ? !friends.connected
+          ? '棋局已保留 · 点重连'
+          : ''
+        : phase !== 'ready'
+          ? ''
+          : intro
+            ? game.hint < 0
+              ? '试试悔棋，先连成活四'
+              : moves.length === game.base
+                ? '点金色花印，先连成四子'
+                : '点另一端的花印，连五唤龙'
+            : mode === 'rival'
+              ? '试着封住四只玉兔的一端'
+              : game.marked >= 0
+                ? '金色花印是建议落点'
+                : s
+                  ? s.defend
+                    ? '封住对手所有成五点'
+                    : s.key === 1
+                      ? touch.matches
+                        ? '长按放大瞄准，松手落子'
+                        : '再接一子，横向连五'
+                      : s.key === 2
+                        ? '留意斜线中间的缺口'
+                        : ''
+                  : !moves.length
+                    ? '点交叉点落子 · 拖动环视'
+                    : '',
+    )
   }
   game.change = update
   by('view').onclick = () => {

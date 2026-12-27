@@ -32,7 +32,7 @@ try {
   const localFile = pathToFileURL(process.cwd() + '/dist/弈境.html').href
   let turns = 0
   for (const url of [localFile, hosted, address]) {
-    const page = await browser.newPage({ viewport: { width: 1152, height: 720 } })
+    const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1152, height: 720 } })
     page.setDefaultTimeout(12000)
     const requests = []
     page.on('request', (r) => {
@@ -44,13 +44,12 @@ try {
     page.on('pageerror', (e) => errors.push(e.message))
     await page.route('**/api/move', async (route) => {
       turns++
-      const { moves, choices } = route.request().postDataJSON()
-      assert(moves.length && choices.length)
-      assert.deepEqual(Object.keys(route.request().postDataJSON()).sort(), ['choices', 'moves'])
+      const { moves, lang } = route.request().postDataJSON()
+      assert(moves.length && lang === 'zh')
+      assert.deepEqual(Object.keys(route.request().postDataJSON()).sort(), ['lang', 'moves'])
       // Invalid second reply must never be displayed or placed on the board.
       await route.fulfill({
-        json:
-          turns === 2 ? { i: moves[0], text: '无效回应' } : { i: choices[0], text: '让我再想一下。' },
+        json: turns === 2 ? { i: moves[0], text: '无效回应' } : { i: 113, text: '让我再想一下。' },
       })
     })
     // Keep the subpath: all artwork and models must resolve under it.
@@ -128,9 +127,14 @@ try {
     assert.equal(await page.locator('#opponents button').count(), 5)
     const workers = []
     page.on('worker', (worker) => workers.push(worker.url()))
-    if (url === address) await page.locator('#deepseek').check()
-    else await page.locator('#opponents button').nth(4).click()
-    await click('[data-mode=game]')
+    if (url === address) {
+      await click('#optionalAI')
+      assert.match(await text('#mode'), /顶级 AI 高手/)
+    } else {
+      assert.equal(await page.locator('#optionalAI,#llm').count(), 0)
+      await page.locator('#opponents button').nth(4).click()
+      await click('[data-mode=game]')
+    }
     await page.keyboard.press('2')
     await page.waitForTimeout(1350)
     await open()
@@ -164,6 +168,12 @@ try {
       assert.equal(turns, 2)
       assert.match(await text('#moves'), /本地 AI/)
       await page.keyboard.press('z')
+      await click('#settings')
+      await click('#options')
+      await page.locator('#llm').check()
+      await click('#cancel')
+      assert.match(await text('#moves'), /DeepSeek/)
+      assert.equal(turns, 2, 'Enabling the master should wait for the next turn')
     }
     if (url === hosted) {
       assert(requested('music') && requested('faces') && requested('scape4'))

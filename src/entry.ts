@@ -1,8 +1,10 @@
+import { installLanguages } from './language'
 import { Hall } from './hall'
 
 // A player can pick a chapter or a rival before the renderer has downloaded.
 // In the portable edition esbuild inlines this import, including the engine.
 const hall = new Hall()
+installLanguages()
 hall.progress(3, '展开山水长卷')
 performance.mark('menu-ready')
 const timber = prepaint()

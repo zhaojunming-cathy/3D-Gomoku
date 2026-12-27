@@ -9,7 +9,7 @@ const b = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 try {
-  const p = await b.newPage({ viewport: { width: 1200, height: 800 } })
+  const p = await b.newPage({ locale: 'zh-CN', viewport: { width: 1200, height: 800 } })
   const errors = []
   p.on('pageerror', (e) => {
     errors.push(e.message)

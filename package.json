@@ -8,8 +8,13 @@
     "start": "node server/main.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:friends": "npm run build && node tests/friends.mjs",
+    "test:rooms": "npm run build && node tests/rooms-live.mjs && node tests/rooms-browser.mjs",
+    "test:pages": "PAGES_LIVE=1 node tests/rooms-browser.mjs",
+    "test:interop": "npm run build && node tests/rooms-interop.mjs",
+    "test:languages": "npm run build && node tests/languages-browser.mjs",
+    "test:master": "npm run build && node tests/local-rival.mjs",
     "smoke": "node scripts/build.mjs --test && node tests/browser.mjs && node tests/journey-browser.mjs",
-    "release": "npm run build && node tests/packages.mjs && node tests/release.mjs && node tests/loading.mjs && node tests/touch.mjs",
+    "release": "npm run build && node tests/packages.mjs && node tests/release.mjs && node tests/local-rival.mjs && node tests/languages-browser.mjs && node tests/loading.mjs && node tests/touch.mjs",
     "showcase": "node scripts/build.mjs --test && node scripts/showcase.mjs",
     "reel": "node scripts/build.mjs --test && node scripts/record.mjs",
     "check": "npm test && npm run smoke && npm run art && npm run release",
@@ -25,12 +30,14 @@
   },
   "dependencies": {
     "lucide": "0.468.0",
+    "qrcode-generator": "2.0.4",
     "three": "0.181.2"
   },
   "devDependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@types/three": "0.181.0",
     "esbuild": "0.28.2",
+    "jsqr": "1.4.0",
     "playwright-core": "1.66.0",
     "prettier": "^3.6.2",
     "typescript": "5.9.3"

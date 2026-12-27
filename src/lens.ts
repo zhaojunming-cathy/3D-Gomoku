@@ -1,3 +1,4 @@
+import { put } from './language'
 import type { Match } from './game'
 import { clamp } from './art'
 import { $, by, preview } from './ui'
@@ -35,7 +36,7 @@ export function aimingLens(game: Match) {
     if (i === selected) return
     selected = i
     box.classList.toggle('blocked', !game.pressed)
-    by('aimLabel').textContent = i < 0 ? '松开取消' : game.board[i] ? '此处有子' : '松开落子'
+    put(by('aimLabel'), i < 0 ? '松开取消' : game.board[i] ? '此处有子' : '松开落子')
     if (i < 0) return
     c.save()
     const half = glass.width / 2

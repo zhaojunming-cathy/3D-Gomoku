@@ -9,7 +9,7 @@ const b = await chromium.launch({
 })
 const errors = []
 try {
-  const page = await b.newPage({ viewport: { width: 1240, height: 800 } })
+  const page = await b.newPage({ locale: 'zh-CN', viewport: { width: 1240, height: 800 } })
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })

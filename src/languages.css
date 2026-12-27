@@ -1,0 +1,460 @@
+/* Match the brass controls. The native select preserves mobile pickers,
+   keyboard navigation and each language's own spelling. */
+.languagePicker {
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: pointer;
+}
+.languagePicker svg {
+  width: 53%;
+  height: 53%;
+  pointer-events: none;
+}
+.languagePicker:focus-within {
+  outline: 3px solid #ed762a;
+  outline-offset: 4px;
+}
+.languagePicker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+}
+.languageSetting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 10px;
+  border-bottom: 1px solid #b788505e;
+  font: 700 18px var(--serif);
+  margin-bottom: calc(-1 * var(--gap));
+}
+.languageSetting select {
+  font:
+    600 16px/1.3 system-ui,
+    sans-serif;
+  border-radius: 9px;
+  background: #fffaeb;
+  border: 1px solid #b3824f;
+  padding: 7px 10px;
+  max-width: 60%;
+}
+:root:lang(en) {
+  --serif: Georgia, 'Palatino Linotype', serif;
+  --song: Georgia, serif;
+}
+:root:lang(ja) {
+  --serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  --song: var(--serif);
+}
+:root:lang(ko) {
+  --serif: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  --song: var(--serif);
+  word-break: keep-all;
+}
+:root:not(:lang(zh)) body {
+  font-family: system-ui, sans-serif;
+}
+:root:not(:lang(zh))
+  :is(
+    .tagline,
+    button,
+    .banner small,
+    #menuTitle,
+    dialog h2,
+    dialog h3,
+    .toggles label,
+    #turn small,
+    #result strong,
+    #opponents small,
+    .stamp,
+    #chapterSeal,
+    #itemName
+  ) {
+  letter-spacing: normal;
+}
+:root:not(:lang(zh)) #entrances > .plaque {
+  letter-spacing: 0.025em;
+}
+:root:not(:lang(zh)) .tagline {
+  padding: 0;
+  letter-spacing: 0.12em;
+}
+:lang(en) .seal {
+  font-size: clamp(13px, 1.32vw, 22px);
+  letter-spacing: 0.05em;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+:root:not(:lang(zh)) #menuTitle {
+  padding: 0 32px;
+  overflow-wrap: anywhere;
+}
+:root:not(:lang(zh)) .actions button {
+  padding: 0 4%;
+  gap: 8px;
+}
+:root:not(:lang(zh)) .actions svg {
+  flex: none;
+}
+:root:not(:lang(zh)) #optionalAI small {
+  max-width: 28em;
+}
+:root:not(:lang(zh)) .friendTools {
+  gap: 0 4px;
+}
+:root:not(:lang(zh)) .dock button span {
+  padding: 0 6px;
+  letter-spacing: 0;
+}
+:root:not(:lang(zh))
+  :is(
+    #cameraMenu button,
+    #rank,
+    #opponentStyle,
+    #record,
+    #studyCard p,
+    #studyCard small,
+    #chapterIndex,
+    #dailyGoal,
+    #guide,
+    #calendar
+  ) {
+  letter-spacing: normal;
+}
+:root:not(:lang(zh)) #talk {
+  max-width: min(340px, 48vw);
+}
+:root:not(:lang(zh)) #talk span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root:not(:lang(zh)) #resumeNote {
+  max-width: 94vw;
+  padding: 4px 10px;
+  white-space: normal;
+  text-wrap: balance;
+}
+:root:not(:lang(zh)) #helpPanel {
+  text-align: left;
+}
+:root:not(:lang(zh)) #opponentStyle {
+  display: block;
+  white-space: normal;
+  max-width: 18em;
+  line-height: 1.25;
+}
+:root:not(:lang(zh)) #menu[data-panel='duel'] .duelVista > div {
+  width: 70%;
+}
+:root:not(:lang(zh)) #result .recap {
+  gap: 7px;
+}
+:root:not(:lang(zh)) .stamp {
+  white-space: normal;
+}
+:lang(en) #resultMark {
+  writing-mode: horizontal-tb;
+}
+:lang(en) .toggles label {
+  font-size: 17px;
+}
+@media (max-width: 650px), (max-height: 540px) {
+  :root:not(:lang(zh)) #menuTitle:before,
+  :root:not(:lang(zh)) #menuTitle:after {
+    display: none;
+  }
+  :root:not(:lang(zh)) #menuTitle {
+    font-size: clamp(19px, 5.6vw, 24px);
+    min-height: 25px;
+  }
+  :root:not(:lang(zh)) #opponents button {
+    font-size: clamp(12px, 3.4vw, 16px);
+  }
+  :root:not(:lang(zh)) #opponents button small {
+    font-size: 11px;
+  }
+  :root:not(:lang(zh)) .actions button {
+    padding: 0 3%;
+    gap: 6px;
+    font-size: 15px;
+  }
+  :root:not(:lang(zh)) #friendPanel .sides button,
+  :root:not(:lang(zh)) .sides button {
+    font-size: 14px;
+    gap: 4px;
+  }
+  :root:not(:lang(zh)) .dock button span {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  :root:not(:lang(zh)) .banner {
+    max-width: calc(100vw - 174px);
+    padding-right: 10px;
+  }
+  :root:not(:lang(zh)) .banner b {
+    font-size: 14px;
+  }
+  :root:not(:lang(zh)) .banner small {
+    font-size: 10px;
+  }
+  :root:not(:lang(zh)) #chapter span {
+    min-width: 0;
+  }
+  :root:not(:lang(zh)) #chapter :is(b, small) {
+    display: block;
+    white-space: normal;
+    line-height: 1.05;
+  }
+  :root:not(:lang(zh)) #guide {
+    font-size: 12px;
+    line-height: 1.22;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  :root:not(:lang(zh)) #result .recap {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  :root:not(:lang(zh)) #result .recap button {
+    gap: 4px;
+    padding: 0 4px;
+  }
+  :root:not(:lang(zh)) #turn {
+    font-size: 16px;
+  }
+  :root:not(:lang(zh)) #turn small {
+    letter-spacing: 0;
+  }
+  :root:not(:lang(zh)) #menu #opponentStyle {
+    font-size: 13px;
+    max-width: 88%;
+  }
+  :root:not(:lang(zh)) .duelVista h3 {
+    font-size: 24px;
+    margin: 2px 0;
+  }
+  :root:not(:lang(zh)) #duelScene {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  :root:not(:lang(zh)) #friendPanel .chip {
+    font-size: 14px;
+  }
+  :root:not(:lang(zh)) #friendPanel .subtle {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  :root:not(:lang(zh)) #menu .row .plaque,
+  :root:not(:lang(zh)) #result .row .plaque {
+    font-size: 15px;
+  }
+  :root:not(:lang(zh)) .portals button {
+    letter-spacing: 0;
+    font-size: clamp(12px, 1.72vh, 18px);
+  }
+  :root:not(:lang(zh)) #studyCard h3 {
+    font-size: clamp(17px, 4.5vw, 23px);
+  }
+  :root:not(:lang(zh)) #studyCard .plaque {
+    font-size: 15px;
+  }
+  :root:not(:lang(zh)) .mapHeader h2 {
+    font-size: clamp(18px, 5.5vw, 24px);
+  }
+  :root:not(:lang(zh)) :is(#opponentName, #rank, #record) {
+    letter-spacing: normal;
+  }
+  :root:not(:lang(zh)) #opponents {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .languageSetting,
+  .toggles label {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  :root:not(:lang(zh)) #menu .sides button {
+    font-size: 13px;
+    gap: 2px;
+  }
+  :root:not(:lang(zh)) #menu .sides i {
+    width: 26px;
+  }
+  :root:not(:lang(zh)) #menu .row .plaque,
+  :root:not(:lang(zh)) #result .row .plaque {
+    font-size: 14px;
+  }
+  :root:not(:lang(zh)) #menuTitle {
+    padding: 0 24px;
+  }
+  :root:not(:lang(zh)) #menu .actions button {
+    font-size: 13px;
+  }
+  :root:not(:lang(zh)) .actions svg {
+    width: 16px;
+    height: 16px;
+  }
+  :root:not(:lang(zh)) #menu #opponentStyle {
+    font-size: 12px;
+  }
+  :root:not(:lang(zh)) #studyCard .plaque {
+    font-size: 13px;
+  }
+  :root:not(:lang(zh)) .banner b {
+    font-size: 13px;
+  }
+  :root:not(:lang(zh)) #menu .chip {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}
+
+/* Leave space for the close control even with long book and study names. */
+@media (max-width: 510px) {
+  #menu[data-panel='map'] #mapPanel .mapHeader {
+    top: max(53px, 7.5%);
+    gap: 8px;
+  }
+  #menu[data-panel='map'] #mapPanel .mapHeader h2 {
+    font-size: clamp(17px, 5.2vw, 22px);
+    padding: 0;
+  }
+  #menu[data-panel='map'] #mapPanel #chapterSeal {
+    top: max(99px, 17%);
+  }
+  #menu[data-panel='map'] #mapPanel #chapterMark {
+    top: max(98px, 16.5%);
+    right: 12px;
+    font-size: 12px;
+  }
+  #menu[data-panel='map'] #mapPanel #route {
+    top: max(130px, 24%);
+    bottom: max(134px, 27%);
+  }
+  #studyCard {
+    height: clamp(92px, 15%, 124px);
+    bottom: max(30px, 6%);
+  }
+  #studyCard > div {
+    width: 45%;
+  }
+  #studyCard #mapDiagram {
+    width: 20%;
+  }
+  #studyCard .plaque {
+    width: 29%;
+  }
+  :root:not(:lang(zh)) #studyCard :is(p, small) {
+    font-size: clamp(10px, 2.84vw, 12px);
+    line-height: 1.22;
+    white-space: normal;
+  }
+  :root:not(:lang(zh)) #studyCard h3 {
+    font-size: clamp(14px, 4.1vw, 18px);
+    margin: 3px 0;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+  :root:not(:lang(zh)) #chapter {
+    height: auto;
+    min-height: 46px;
+    padding-block: 6px;
+  }
+  :root:not(:lang(zh)) #chapter small {
+    font-family: system-ui, sans-serif;
+  }
+  :root:not(:lang(zh)) #chapter b {
+    font-size: clamp(12px, 3.62vw, 15px);
+  }
+  :root:not(:lang(zh)) #menu #opponentStyle {
+    max-width: 90%;
+  }
+  :root:not(:lang(zh)) #resumeNote {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 365px) {
+  #menu[data-panel='map'] #mapPanel #route {
+    left: 7%;
+    right: 7%;
+    top: 25%;
+    bottom: 27%;
+  }
+  #menu[data-panel='map'] #mapPanel #route button {
+    min-width: 32px;
+    min-height: 32px;
+    width: 35px;
+    font-size: 15px;
+  }
+  #opponents .avatar {
+    width: 38px;
+  }
+  :root:not(:lang(zh)) #menu .sides button {
+    font-size: 12px;
+  }
+  :root:not(:lang(zh)) #menu .sides button i {
+    width: 23px;
+  }
+  :root:not(:lang(zh)) #menu .sides button svg {
+    width: 17px;
+  }
+  :root:not(:lang(zh)) #menu #friendTabs button {
+    font-size: 14px;
+  }
+  :root:not(:lang(zh)) #menu #studyCard .plaque {
+    font-size: 12px;
+  }
+  :root:not(:lang(zh)) #menu #opponents button {
+    font-size: 12px;
+  }
+  :root:not(:lang(zh)) #menu #opponents small {
+    font-size: 10px;
+  }
+  :root:not(:lang(zh)) #menu #opponents button .avatar {
+    max-width: 36px;
+  }
+  :root:not(:lang(zh)) #resumeNote {
+    font-size: 11px;
+    bottom: 1%;
+    padding-inline: 4px;
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 645px) {
+  #menu[data-panel='map'] #mapPanel .mapHeader {
+    top: 47px;
+  }
+  #menu[data-panel='map'] #mapPanel #chapterSeal {
+    top: 91px;
+    font-size: 11px;
+  }
+  #menu[data-panel='map'] #mapPanel #route {
+    top: 125px;
+    bottom: 132px;
+  }
+  #menu[data-panel='map'] #mapPanel #studyCard {
+    height: 90px;
+    bottom: 30px;
+  }
+  #menu[data-panel='map'] #mapPanel #chapterMark {
+    top: 93px;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 540px) {
+  :root:not(:lang(zh)) #menu #opponents button {
+    font-size: 13px;
+  }
+  :root:not(:lang(zh)) #menu .sides button {
+    font-size: 13px;
+  }
+  :root:not(:lang(zh)) #menu .sides button i {
+    width: 25px;
+  }
+  :root:not(:lang(zh)) #menu #studyCard h3 {
+    font-size: 18px;
+  }
+}

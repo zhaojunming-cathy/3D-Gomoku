@@ -1,5 +1,7 @@
+import { put, attribute, paintLabels } from './language'
 import type { FriendStart, Match } from './game'
 import { Friends } from './friends'
+import { localRival } from './local-rival'
 import type { Side } from './rules.ts'
 import { Review } from './review'
 import { Sound } from './audio'
@@ -97,7 +99,6 @@ export class Hall {
   pending?: Pending
   selection = 0
   active = false
-  onlineAvailable = false
   private review = new Review()
   private openToday = ''
   private lastSave = ''
@@ -174,8 +175,8 @@ export class Hall {
   }
   progress(n: number, text: string) {
     if (this.loadFailed) return
-    by('step').textContent = text
-    by('percent').textContent = n + '%'
+    put(by('step'), text)
+    put(by('percent'), n + '%')
     by('fill').style.width = n + '%'
     document.querySelectorAll('.beads i').forEach((el, i) => el.classList.toggle('lit', i <= n / 25))
   }
@@ -183,7 +184,7 @@ export class Hall {
     this.loadFailed = true
     this.home()
     by('loading').hidden = false
-    by('step').textContent = message
+    put(by('step'), message)
     by('percent').hidden = true
     by('retry').hidden = false
     by('retry').onclick = () => location.reload()
@@ -209,9 +210,12 @@ export class Hall {
     )
     const note = by('resumeNote')
     note.hidden = !(j.current || j.cleared)
-    note.textContent = j.current
-      ? roundName(j.current) + (j.writable ? ' · 已保存' : ' · 本页暂存')
-      : '已过 ' + j.cleared + ' / ' + count + ' 关  ·  ' + j.earned + ' 星'
+    put(
+      note,
+      j.current
+        ? roundName(j.current) + (j.writable ? ' · 已保存' : ' · 本页暂存')
+        : '已过 ' + j.cleared + ' / ' + count + ' 关  ·  ' + j.earned + ' 星',
+    )
     by('daily').classList.toggle('doneToday', !!j.days[today()])
   }
   home() {
@@ -234,11 +238,13 @@ export class Hall {
       this.pending = round
       by('entrances').hidden = true
       by('boarding').hidden = false
-      by('boundFor').textContent = typeof round === 'string' ? '灵兽降临' : roundName(round)
-      by('loadingTip').textContent =
+      put(by('boundFor'), typeof round === 'string' ? '灵兽降临' : roundName(round))
+      put(
+        by('loadingTip'),
         typeof round !== 'string' && round.mode === 'puzzle'
           ? teaching(study(round.key!))
-          : '横、竖或斜向，率先连成五子即胜。'
+          : '横、竖或斜向，率先连成五子即胜。',
+      )
       return
     }
     this.pending = undefined
@@ -265,7 +271,7 @@ export class Hall {
   // starting the saved round will request a fresh local reply.
   track() {
     const g = this.game
-    if (!g || !this.active || g.demo || g.mode === 'friend' || g.phase === 'flying') return
+    if (!g || !this.active || g.demo || g.master || g.mode === 'friend' || g.phase === 'flying') return
     if (g.endedGame) {
       if (!g.settled) {
         g.settled = true
@@ -297,7 +303,7 @@ export class Hall {
   }
   confirm(line: string, label: string, action: () => void) {
     this.nextAction = action
-    by('confirmLine').textContent = line
+    put(by('confirmLine'), line)
     plate(by('proceed'), label)
     this.show('reset')
   }
@@ -305,7 +311,14 @@ export class Hall {
     const g = this.game!
     if (g.demo) return this.enter(g.mode === 'intro' ? 'intro' : 'rival')
     const r = g.snapshot()
-    this.enter({ mode: r.mode, fox: r.fox, side: r.side, key: r.key, online: g.online })
+    this.enter({
+      mode: r.mode,
+      fox: r.fox,
+      side: r.side,
+      key: r.key,
+      online: g.online,
+      master: g.master,
+    })
   }
   show(panel: string, remember = true) {
     if (this.panel === 'friend' && panel !== 'friend') this.friends.cancelSetup()
@@ -315,7 +328,7 @@ export class Hall {
     by('cameraMenu').hidden = true
     by('previous').hidden = !this.stack.length
     this.dialog.dataset.panel = panel
-    by('menuTitle').textContent = titles[panel]
+    put(by('menuTitle'), titles[panel])
     for (const section of this.dialog.querySelectorAll('section'))
       section.hidden = section.id !== panel + 'Panel'
     if (panel === 'map') {
@@ -332,23 +345,31 @@ export class Hall {
       const friend = this.game.mode === 'friend'
       for (const id of ['reset', 'choose', 'change']) by(id).hidden = friend
       by('resign').hidden = !friend
-      by('pausedAt').textContent = friend
-        ? '好友联机 · 你执' + sideName(this.game.human)
-        : this.game.demo
-          ? '灵兽降临'
-          : roundName(this.game.snapshot())
-      by('saveInfo').textContent = friend
-        ? this.friends.pauseNote
-        : this.game.demo
-          ? ''
-          : !this.journal.writable
-            ? '浏览器未开启存储，仅在本页保留进度。'
-            : this.game.online
-              ? '棋谱已保存，返回主庭后以本地模式继续。'
-              : '落子后自动保存棋局'
+      put(
+        by('pausedAt'),
+        friend
+          ? '好友联机 · 你执' + sideName(this.game.human)
+          : this.game.master
+            ? '顶级 AI 高手'
+            : this.game.demo
+              ? '灵兽降临'
+              : roundName(this.game.snapshot()),
+      )
+      put(
+        by('saveInfo'),
+        friend
+          ? this.friends.pauseNote
+          : this.game.master
+            ? '本局不影响本地存档和战绩。'
+            : this.game.demo
+              ? ''
+              : !this.journal.writable
+                ? '浏览器未开启存储，仅在本页保留进度。'
+                : '落子后自动保存棋局',
+      )
     }
-    if (panel === 'settings') {
-      by('onlineSwitch').hidden = !this.active || !this.game?.online
+    if (panel === 'settings' && localRival) {
+      by('onlineSwitch').hidden = !this.active || !this.game?.master
       checkbox('llm').checked = !!this.game?.online
     }
     if (!this.dialog.open) this.dialog.showModal()
@@ -419,7 +440,7 @@ export class Hall {
   private paintAudio() {
     for (const k of ['sound', 'titleSound']) {
       const el = by(k)
-      el.title = this.audio.muted ? '开启声音' : '静音'
+      attribute(el, 'title', this.audio.muted ? '开启声音' : '静音')
       setIcon(el, this.audio.muted ? 'mute' : 'sound')
     }
   }
@@ -462,10 +483,7 @@ export class Hall {
     }
     document.onfullscreenchange = () =>
       setIcon(by('fs'), document.fullscreenElement ? 'shrink' : 'expand')
-    checkbox('llm').onchange = () => {
-      this.game?.setOnline(false)
-      by('onlineSwitch').hidden = true
-    }
+    if (localRival) checkbox('llm').onchange = () => this.game?.setOnline(checkbox('llm').checked)
     const change = (n: number) => {
       o.land = n
       this.save()
@@ -492,10 +510,9 @@ export class Hall {
     keepers.forEach((k, i) => {
       const b = document.createElement('button')
       b.innerHTML = '<i class="avatar"></i><span>' + k.name + '</span><small>' + k.rank + '</small>'
-      b.setAttribute('aria-label', k.name + ' · ' + k.rank)
+      attribute(b, 'aria-label', k.name + ' · ' + k.rank)
       b.onclick = () => {
         o.fox = i
-        checkbox('deepseek').checked = false
         this.paintDuel()
       }
       by('opponents').append(b)
@@ -503,27 +520,19 @@ export class Hall {
     document.querySelectorAll<HTMLButtonElement>('[data-side]').forEach((b) => {
       b.onclick = () => {
         o.side = Number(b.dataset.side) as Side
-        checkbox('deepseek').checked = false
         this.paintDuel()
       }
     })
-    checkbox('deepseek').onchange = () => this.paintDuel()
     by('pair').onclick = $('[data-mode="pair"]').onclick = () => this.fresh(pair)
     $('[data-mode="game"]').onclick = () => {
       this.save()
-      const online = !by('optionalAI').hidden && checkbox('deepseek').checked
-      checkbox('deepseek').checked = false
-      this.fresh({ mode: 'game', fox: o.fox, side: o.side, online })
+      this.fresh({ mode: 'game', fox: o.fox, side: o.side })
     }
-    if (location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname)) {
-      void fetch('/api/status')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((r) => {
-          this.onlineAvailable = !!r?.enabled && r?.game === 'yijing'
-          if (this.dialog.open && this.panel === 'duel') this.paintDuel()
-        })
-        .catch(() => {})
-    }
+    if (localRival)
+      localRival.card.onclick = () => {
+        this.save()
+        this.enter({ mode: 'game', fox: keepers.length - 1, side: o.side, master: true, online: true })
+      }
   }
   private paintDuel() {
     by('duelFriends').hidden = this.active
@@ -537,18 +546,18 @@ export class Hall {
     })
     face($('.duelVista .avatar'), fox)
     $('.duelVista').style.backgroundImage = backdrop('scape' + index)
-    by('rank').textContent = (checkbox('deepseek').checked ? 'DeepSeek · ' : '本地 AI · ') + k.rank
-    by('opponentName').textContent = k.name
-    by('opponentStyle').textContent = k.style
-    by('record').textContent = stats.wins + ' 胜  ·  ' + stats.losses + ' 负  ·  ' + stats.draws + ' 和'
-    $('#duelScene span').textContent = keepers[index].scene
+    put(by('rank'), '本地 AI · ' + k.rank)
+    put(by('opponentName'), k.name)
+    put(by('opponentStyle'), k.style)
+    put(by('record'), stats.wins + ' 胜  ·  ' + stats.losses + ' 负  ·  ' + stats.draws + ' 和')
+    put($('#duelScene span'), keepers[index].scene)
     document
       .querySelectorAll<HTMLElement>('[data-side]')
       .forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.side) === side)))
-    by('optionalAI').hidden = !this.onlineAvailable || side !== 1 || fox !== 0
-    $('.replaceNote').textContent = this.journal.current?.played?.length
-      ? '新对局会替换当前棋谱'
-      : '十五路自由五子棋 · 无禁手'
+    put(
+      $('.replaceNote'),
+      this.journal.current?.played?.length ? '新对局会替换当前棋谱' : '十五路自由五子棋 · 无禁手',
+    )
   }
   private setupJourney() {
     const book = (inc: number) => {
@@ -560,7 +569,7 @@ export class Hall {
     by('nextBook').onclick = () => book(1)
     keepers.forEach((k, i) => {
       const tab = document.createElement('button')
-      tab.setAttribute('aria-label', k.chapter)
+      attribute(tab, 'aria-label', k.chapter)
       tab.onclick = () => book(i - Math.floor(this.selection / perChapter))
       by('books').append(tab)
     })
@@ -623,13 +632,15 @@ export class Hall {
     const k = keepers[chapter],
       j = this.journal
     $('.mapSky').style.backgroundImage = backdrop('scape' + chapter)
-    by('chapterIndex').textContent = '第' + numerals[chapter] + '卷 · ' + k.name
-    by('chapterName').textContent = k.chapter
+    put(by('chapterIndex'), '第' + numerals[chapter] + '卷 · ' + k.name)
+    put(by('chapterName'), k.chapter)
     const earned = j.stars.slice(offset, offset + perChapter).reduce((a, b) => a + b, 0)
-    by('chapterSeal').textContent =
-      '★ ' + earned + ' / ' + perChapter * 3 + '　总进度 ' + j.cleared + ' / ' + count + ' 关'
+    put(
+      by('chapterSeal'),
+      '★ ' + earned + ' / ' + perChapter * 3 + '　总进度 ' + j.cleared + ' / ' + count + ' 关',
+    )
     by('chapterMark').hidden = !j.stars.slice(offset, offset + perChapter).every(Boolean)
-    by('chapterMark').textContent = earned === perChapter * 3 ? '满星' : '通关'
+    put(by('chapterMark'), earned === perChapter * 3 ? '满星' : '通关')
     document
       .querySelectorAll<HTMLElement>('#books button')
       .forEach((el, i) => el.setAttribute('aria-current', String(chapter === i)))
@@ -637,17 +648,18 @@ export class Hall {
       const index = offset + i,
         s = study(index),
         score = j.stars[index]
-      node.setAttribute('aria-label', '第 ' + (index + 1) + ' 关 ' + s.title + ' ' + score + ' 星')
+      attribute(node, 'aria-label', '第 ' + (index + 1) + ' 关 ' + s.title + ' ' + score + ' 星')
       node.setAttribute('aria-pressed', String(index === n))
       node.dataset.key = String(index)
       node.classList.toggle('won', !!score)
       node.innerHTML = '<b>' + digits(index + 1) + '</b>' + stars(score)
+      paintLabels(node)
     })
     const s = study(n)
     preview('mapDiagram', s.start)
-    by('lessonNumber').textContent = '第 ' + digits(n + 1) + ' 关 · ' + s.kind
-    by('lessonName').textContent = s.title
-    by('lessonTip').textContent = '执' + sideName(s.side) + ' · ' + goalText(s)
+    put(by('lessonNumber'), '第 ' + digits(n + 1) + ' 关 · ' + s.kind)
+    put(by('lessonName'), s.title)
+    put(by('lessonTip'), '执' + sideName(s.side) + ' · ' + goalText(s))
     plate(by('playStudy'), this.journal.current?.key === n ? '继续' : j.stars[n] ? '重温' : '入局')
   }
   private paintDaily() {
@@ -655,11 +667,12 @@ export class Hall {
     const s = study(key),
       j = this.journal
     preview('todayDiagram', s.start)
-    by('calendar').textContent = key.replaceAll('-', ' . ') + '　·　' + keepers[s.fox].name + '出题'
-    by('dailyGoal').textContent = s.kind + ' · 执' + sideName(s.side) + ' · ' + goalText(s)
-    by('dailyNote').textContent = j.days[key]
-      ? '今日 ' + j.days[key] + ' 星 · 已连续破局 ' + j.streak() + ' 天'
-      : teaching(s)
+    put(by('calendar'), key.replaceAll('-', ' . ') + '　·　' + keepers[s.fox].name + '出题')
+    put(by('dailyGoal'), s.kind + ' · 执' + sideName(s.side) + ' · ' + goalText(s))
+    put(
+      by('dailyNote'),
+      j.days[key] ? '今日 ' + j.days[key] + ' 星 · 已连续破局 ' + j.streak() + ' 天' : teaching(s),
+    )
     plate(by('dailyStart'), j.days[key] ? '再试一次' : j.current?.key === key ? '接着下' : '前去挑战')
   }
   private setupPlay() {
@@ -691,7 +704,6 @@ export class Hall {
       if (g.solved && typeof key === 'number') {
         if (key === count - 1) {
           this.options.fox = keepers.length - 1
-          checkbox('deepseek').checked = false
           this.show('duel')
         } else this.enter(challenge(key + 1))
       } else if (g.solved && typeof key === 'string') this.show('map')
