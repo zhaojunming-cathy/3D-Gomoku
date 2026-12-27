@@ -1,4 +1,5 @@
-import type { Match } from './game'
+import type { FriendStart, Match } from './game'
+import { Friends } from './friends'
 import type { Side } from './rules.ts'
 import { Review } from './review'
 import { Sound } from './audio'
@@ -39,6 +40,7 @@ const titles: Record<string, string> = {
   map: '关卡图卷',
   daily: '每日一局',
   duel: '选择对手',
+  friend: '好友联机',
   scene: '山水画境',
   reset: '另开一局',
 }
@@ -50,7 +52,7 @@ function savedStore() {
     return undefined
   }
 }
-type Pending = Round | 'intro' | 'rival'
+type Pending = Round | FriendStart | 'intro' | 'rival'
 const locations = [
   [8, 23],
   [26, 11],
@@ -67,7 +69,8 @@ const locations = [
 ]
 const numerals = '一二三四五'
 const pair: Round = { mode: 'pair', side: 1, fox: 0 }
-function roundName(r: Round) {
+function roundName(r: Round | FriendStart) {
+  if (r.mode === 'friend') return '好友联机'
   if (r.mode === 'game') return '对弈 · ' + keepers[r.fox].name
   if (r.mode === 'pair') return '同屏双人'
   return typeof r.key === 'string'
@@ -76,6 +79,7 @@ function roundName(r: Round) {
 }
 export class Hall {
   game?: Match
+  friends: Friends
   journal = new Journey(savedStore())
   audio = new Sound()
   options = {
@@ -140,6 +144,7 @@ export class Hall {
     this.setupDuel()
     this.setupJourney()
     this.setupPlay()
+    this.friends = new Friends(this)
     document.addEventListener('pointerdown', (e) => {
       if (this.game?.frozen || (e.target as Element).closest('#sound,#titleSound,#sfx,#music')) return
       audio.unlock()
@@ -191,6 +196,7 @@ export class Hall {
     game.cinema = this.options.movie
     this.progress(100, '棋灵就位')
     by('loading').hidden = true
+    this.friends.loaded()
     if (this.pending) this.enter(this.pending)
   }
   homeLabels() {
@@ -209,6 +215,7 @@ export class Hall {
     by('daily').classList.toggle('doneToday', !!j.days[today()])
   }
   home() {
+    this.friends.leave()
     this.close()
     this.pending = undefined
     this.active = false
@@ -258,7 +265,7 @@ export class Hall {
   // starting the saved round will request a fresh local reply.
   track() {
     const g = this.game
-    if (!g || !this.active || g.demo || g.phase === 'flying') return
+    if (!g || !this.active || g.demo || g.mode === 'friend' || g.phase === 'flying') return
     if (g.endedGame) {
       if (!g.settled) {
         g.settled = true
@@ -301,6 +308,7 @@ export class Hall {
     this.enter({ mode: r.mode, fox: r.fox, side: r.side, key: r.key, online: g.online })
   }
   show(panel: string, remember = true) {
+    if (this.panel === 'friend' && panel !== 'friend') this.friends.cancelSetup()
     if (panel !== 'review') this.review.stop()
     if (this.dialog.open && remember && this.panel && this.panel !== panel) this.stack.push(this.panel)
     if (!this.dialog.open) this.stack = []
@@ -321,14 +329,23 @@ export class Hall {
     if (panel === 'duel') this.paintDuel()
     if (panel === 'scene') this.paintLand()
     if (panel === 'pause' && this.game) {
-      by('pausedAt').textContent = this.game.demo ? '灵兽降临' : roundName(this.game.snapshot())
-      by('saveInfo').textContent = this.game.demo
-        ? ''
-        : !this.journal.writable
-          ? '浏览器未开启存储，仅在本页保留进度。'
-          : this.game.online
-            ? '棋谱已保存，返回主庭后以本地模式继续。'
-            : '落子后自动保存棋局'
+      const friend = this.game.mode === 'friend'
+      for (const id of ['reset', 'choose', 'change']) by(id).hidden = friend
+      by('resign').hidden = !friend
+      by('pausedAt').textContent = friend
+        ? '好友联机 · 你执' + sideName(this.game.human)
+        : this.game.demo
+          ? '灵兽降临'
+          : roundName(this.game.snapshot())
+      by('saveInfo').textContent = friend
+        ? this.friends.pauseNote
+        : this.game.demo
+          ? ''
+          : !this.journal.writable
+            ? '浏览器未开启存储，仅在本页保留进度。'
+            : this.game.online
+              ? '棋谱已保存，返回主庭后以本地模式继续。'
+              : '落子后自动保存棋局'
     }
     if (panel === 'settings') {
       by('onlineSwitch').hidden = !this.active || !this.game?.online
@@ -339,6 +356,7 @@ export class Hall {
     by('cancel').focus({ preventScroll: true })
   }
   close() {
+    if (this.panel === 'friend') this.friends.cancelSetup()
     this.nextAction = undefined
     this.review.stop()
     if (this.dialog.open) this.dialog.close()
@@ -386,7 +404,11 @@ export class Hall {
     }
     by('cancelLoad').onclick = () => this.home()
     by('continue').onclick = () => this.close()
-    by('quit').onclick = by('leave').onclick = () => this.home()
+    by('quit').onclick = () => {
+      if (this.game?.mode === 'friend' && !this.game.endedGame)
+        this.confirm('离开会断开联机，本页的好友棋局将丢失。', '离开对局', () => this.home())
+      else this.home()
+    }
     by('proceed').onclick = () => this.nextAction?.()
     by('reset').onclick = () => {
       if (this.game!.canUndo)
@@ -504,6 +526,7 @@ export class Hall {
     }
   }
   private paintDuel() {
+    by('duelFriends').hidden = this.active
     const { fox, side, land } = this.options
     const k = keepers[fox],
       stats = this.journal.rivals[fox]
@@ -652,11 +675,18 @@ export class Hall {
     by('improve').onclick = () => this.restart()
     by('leave').onclick = () => this.home()
     by('resultsList').onclick = () => {
+      if (this.game?.mode === 'friend') return this.friends.respond(false)
       if (typeof this.game?.puzzle?.key === 'string') this.home()
       else this.show(this.game?.puzzle ? 'map' : 'duel')
     }
     by('rematch').onclick = () => {
       const g = this.game!
+      if (g.mode === 'friend') {
+        if (this.friends.invitedAgain) this.friends.respond(true)
+        else if (this.friends.connected) this.friends.ask()
+        else by('reconnect').click()
+        return
+      }
       const key = g.puzzle?.key
       if (g.solved && typeof key === 'number') {
         if (key === count - 1) {

@@ -25,7 +25,8 @@ import { Fox } from './fox'
 import { Magic } from './effects'
 import { CameraRig } from './view'
 import { Sound } from './audio'
-export type Mode = Round['mode'] | 'intro' | 'rival'
+export type FriendStart = Omit<Round, 'mode'> & { mode: 'friend' }
+export type Mode = Round['mode'] | 'intro' | 'rival' | 'friend'
 export const asPoint = (i: number) => (i >= 0 ? new V(xOf(i), 0, zOf(i)) : new V())
 export class Match {
   hero: Tinglan
@@ -73,7 +74,9 @@ export class Match {
   get score() {
     return this.solved ? rating(this.usedHint, this.rewound) : 0
   }
+  friendMove?: (point: number) => void
   get canUndo() {
+    if (this.mode === 'friend') return false
     return (
       this.moves.length > this.base &&
       !(this.mode === 'game' && this.human === 2 && this.moves.length === 1)
@@ -181,7 +184,7 @@ export class Match {
     this.speechUntil = this.t + seconds
     this.change()
   }
-  start(round: Round) {
+  start(round: Round | FriendStart) {
     this.mode = round.mode
     this.puzzle = round.mode === 'puzzle' ? study(round.key!) : undefined
     this.human = this.puzzle?.side ?? round.side
@@ -194,6 +197,7 @@ export class Match {
     this.hero.hold(this.mode === 'pair' ? 1 : this.human)
     this.reset([...(this.puzzle?.start ?? []), ...(round.played ?? [])])
     this.rig.preset('home', new V(), this.reduced ? 0 : 0.54)
+    if (round.mode === 'friend') return
     if (!round.played?.length && round.mode !== 'pair') this.audio.greeting(this.difficulty)
     this.say(
       round.played?.length
@@ -214,7 +218,7 @@ export class Match {
     if (this.mode !== 'pair' && this.next !== this.human) void this.think()
   }
   // Scripted positions are kept for the two short films and the model gallery.
-  begin(mode: Exclude<Mode, 'puzzle'>, game?: number[]) {
+  begin(mode: Exclude<Mode, 'puzzle' | 'friend'>, game?: number[]) {
     this.mode = mode
     this.puzzle = undefined
     this.usedHint = this.rewound = false
@@ -323,7 +327,8 @@ export class Match {
       this.lastTapped = i
       return
     }
-    this.launch(i)
+    if (this.mode === 'friend') this.friendMove?.(i)
+    else this.launch(i)
   }
   lastTapped = -1
   launch(i: number) {
@@ -431,7 +436,7 @@ export class Match {
         return
       }
     }
-    if (this.mode === 'pair') {
+    if (this.mode === 'pair' || this.mode === 'friend') {
       this.speech = ''
       this.phase = 'ready'
       this.change()
@@ -646,6 +651,14 @@ export class Match {
     if (show) this.audio.win()
     else this.audio.pluck(880, 0.07, 0.09)
     if (this.directing) this.victoryShot(0, 0.716)
+    this.change()
+  }
+  endByResignation(side: Side) {
+    this.phase = 'win'
+    this.endT = 6.12
+    this.ended = this.t - this.endT
+    this.winner = other(side)
+    this.speech = ''
     this.change()
   }
   replay() {

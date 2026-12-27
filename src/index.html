@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#173d3c" />
     <meta
       name="description"
-      content="和五位灵狐挑战 60 道五子棋残局，游历四季山景。可选每日一局、本地 AI 或同屏双人。"
+      content="和五位灵狐挑战 60 道五子棋残局，游历四季山景。可选每日一局、本地 AI、同屏双人或好友联机。"
     />
     <link
       rel="icon"
@@ -106,6 +106,11 @@
             <button id="map"><i class="relic scroll"></i><span>关卡图卷</span></button>
             <button id="daily"><i class="relic lantern"></i><span>每日一局</span></button>
             <button id="pair"><i class="relic table"></i><span>同屏双人</span></button>
+            <button id="friends">
+              <i class="stoneDuo" aria-hidden="true"
+                ><i class="relic black"></i><i class="relic white"></i></i
+              ><span>好友联机</span>
+            </button>
           </div>
         </div>
         <div id="boarding" hidden>
@@ -154,12 +159,18 @@
           <button id="hint" title="提示"><i class="relic lotus"></i><span>提示</span></button>
           <button id="restart" data-i="replay" title="重试此关"><span>重试</span></button>
           <button id="rivals" data-i="paw" title="切换对手"><span>换对手</span></button>
+          <button id="reconnect" data-i="link" hidden><span>重连</span></button>
           <button id="swap" data-i="turn" title="棋盘转向另一面"><span>转向</span></button>
         </div>
       </div>
       <div class="hud" id="turn" aria-live="polite">
         <i class="relic black"></i>
         <div><b></b><small></small></div>
+      </div>
+      <div id="peerAsk" role="group" aria-label="好友请求" hidden>
+        <b aria-live="polite"></b>
+        <button id="peerNo">谢绝</button>
+        <button id="peerYes">同意</button>
       </div>
       <div id="guide" aria-live="polite"><span></span><em id="caption"></em></div>
       <div id="cameraMenu" class="popover" hidden>
@@ -261,6 +272,44 @@
           ><button class="plaque" data-mode="game">开始对弈</button>
         </div>
         <small class="replaceNote"></small>
+        <button id="duelFriends" class="subtle" data-i="link">好友联机</button>
+      </section>
+      <section id="friendPanel" hidden>
+        <div class="sides" id="friendTabs">
+          <button id="hostTab" data-i="link">邀请好友</button>
+          <button id="joinTab" data-i="people">加入对局</button>
+        </div>
+        <p id="friendTip"></p>
+        <div class="sides" id="friendSides">
+          <button id="hostBlack"><i class="relic black"></i>执黑先行</button>
+          <button id="hostWhite"><i class="relic white"></i>执白后行</button>
+        </div>
+        <div class="exchange" id="outgoing" hidden>
+          <label for="friendOutput" id="outLabel"></label>
+          <textarea id="friendOutput" rows="2" spellcheck="false" readonly></textarea>
+          <div class="row">
+            <button id="copySignal" class="chip" data-i="copy"><span>复制邀请码</span></button>
+            <button id="copyCode" class="subtle" hidden>只复制码</button>
+          </div>
+        </div>
+        <div class="exchange" id="incoming" hidden>
+          <label for="friendInput" id="inLabel"></label>
+          <textarea
+            id="friendInput"
+            rows="2"
+            maxlength="16384"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+          ></textarea>
+        </div>
+        <button id="peerAction" class="plaque">生成邀请</button>
+        <div id="peerState" role="status" aria-live="polite"></div>
+        <button id="peerReset" class="subtle" data-i="replay" hidden>重新开始</button>
+        <small id="peerPrivacy"
+          >使用 Cloudflare 公共 STUN。直连可能向对方显示你的 IP 地址，请只和信任的好友交换连接码。</small
+        >
       </section>
       <section id="scenePanel" hidden>
         <button id="auto" class="automatic" data-i="stars">随对手和章节变换</button>
@@ -274,6 +323,7 @@
           <button id="reset" data-i="replay">重新开局</button>
           <button id="choose" data-i="scroll">关卡图卷</button>
           <button id="change" data-i="paw">自由对弈</button>
+          <button id="resign" data-i="flag" hidden>认输</button>
           <button id="options" data-i="settings">游戏设置</button>
           <button id="help" data-i="help">玩法</button>
           <button id="quit" data-i="house">返回主庭</button>
@@ -302,6 +352,10 @@
           <dd>只计算你的手数。在限手内连五，或在守阵中封住对手的每一个成五点。关卡可自由选。</dd>
           <dt>摘星</dt>
           <dd>过关得一星。不用提示、不悔棋各加一星。首关金色花印免费，重试可重新争星。</dd>
+          <dt>好友联机</dt>
+          <dd>
+            一方邀请，另一方发回应答码。双方保留原页面，邀请方填入应答码后直连。悔棋和换色再战需要好友同意。断线后可从当前棋盘重新邀请。
+          </dd>
           <dt>看棋</dt>
           <dd>
             手机长按可放大瞄准，滑到空位后松手落子，滑出棋盘则取消。拖动环视，滚轮或双指缩放。点棋灵看它回应，双击拉近。点「归位」回到棋盘。

@@ -27,6 +27,9 @@ import {
   ScrollText,
   Repeat2,
   Focus,
+  Link2,
+  Copy,
+  Flag,
 } from 'lucide'
 import { file } from './files'
 import { xOf, zOf } from './rules.ts'
@@ -58,6 +61,9 @@ const icons: Record<string, typeof Eye> = {
   scene: MountainSnow,
   scroll: ScrollText,
   turn: Repeat2,
+  link: Link2,
+  copy: Copy,
+  flag: Flag,
 }
 export const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!
 export const by = (id: string) => document.getElementById(id)!

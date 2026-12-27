@@ -933,3 +933,40 @@ header {
     font-size: 12px;
   }
 }
+
+#playArea:has(#peerAsk:not([hidden])) + #notice {
+  display: none;
+}
+#peerAsk {
+  position: fixed;
+  top: calc(var(--top) + 75px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: #fff3d6;
+  padding: 9px 13px;
+  box-shadow: var(--ring), var(--shadow);
+  border-radius: 16px 6px;
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+}
+#peerAsk button {
+  border: 1px solid #ab834a;
+  border-radius: 6px 13px;
+  padding-inline: 11px;
+}
+#peerYes {
+  background: var(--enamel);
+  color: var(--cream);
+}
+@media (max-height: 520px) {
+  #peerAsk {
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+}

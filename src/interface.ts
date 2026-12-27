@@ -9,7 +9,7 @@ import { $, by, button, face, notice, plate, setIcon, stars } from './ui'
 
 export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
   const { audio, rig, fox } = game
-  const { dialog, journal } = hall
+  const { dialog, journal, friends } = hall
   const lens = aimingLens(game)
   const touch = matchMedia('(pointer:coarse)')
   const camera = by('cameraMenu'),
@@ -23,7 +23,9 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
   by('skip').onclick = () => game.skip()
   by('freeze').onclick = () => game.toggleFreeze()
   by('again').onclick = () => game.replay()
-  by('undo').onclick = () => game.undo()
+  game.friendMove = (point) => friends.move(point)
+  const undo = () => (game.mode === 'friend' ? friends.ask() : game.undo())
+  by('undo').onclick = undo
   by('swap').onclick = () => {
     rig.go(
       rig.now.angle + Math.PI,
@@ -42,6 +44,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     const campaign = typeof s?.key === 'number'
     const final = s?.key === count - 1
     const pair = game.mode === 'pair'
+    const friend = game.mode === 'friend'
     const side = winner === 1 ? '墨灵' : '玉兔'
     $('#result small').textContent = s
       ? (campaign ? '第 ' + digits(Number(s.key) + 1) + ' 关 · ' : '') + s.title
@@ -92,10 +95,18 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
             ' 负 ' +
             record.draws +
             ' 和'
-    by('again').hidden = !winner
+    if (friend) {
+      const resigned = friends.round?.resigned
+      if (resigned) $('#result small').textContent = sideName(resigned) + '方认输'
+      by('verdict').textContent =
+        (winner ? (solved ? '你赢了' : '好友获胜') : '平分秋色') +
+        ' · ' +
+        (friends.state || '你执' + sideName(game.human))
+    }
+    by('again').hidden = !game.win
     $('#review span').textContent = s && !solved ? '看解法' : '复盘'
     by('improve').hidden = !s || !solved || score === 3
-    by('resultsList').hidden = game.demo
+    by('resultsList').hidden = game.demo || friend
     by('leave').hidden = !!s && !campaign
     plate(by('resultsList'), s ? (campaign ? '关卡图卷' : '主庭') : pair ? '自由对弈' : '换对手')
     plate(
@@ -114,17 +125,40 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
             : '自由对弈'
           : '再来一局',
     )
+    button('rematch').disabled = false
+    button('resultsList').disabled = false
+    if (friend) {
+      const invited = friends.invitedAgain
+      by('resultsList').hidden = !invited
+      button('resultsList').disabled = !friends.available
+      button('rematch').disabled =
+        friends.connected && (!friends.available || (!invited && !friends.canAsk))
+      plate(by('resultsList'), '谢绝')
+      plate(
+        by('rematch'),
+        !friends.connected ? '重新邀请' : invited ? '同意再战' : friends.state ? '等待答复' : '换色再战',
+      )
+    }
     by('result').classList.toggle('success', solved || (!!winner && pair))
   }
   function update() {
     if (hall.atTitle) return
+    if (game.mode === 'friend') {
+      if (friends.sync()) return
+      if (!friends.canMove) {
+        lens.close()
+        game.pressed = false
+        game.hover = -1
+      }
+    }
     hall.track()
     const { phase, puzzle: s, mode, playingMovie, endedGame, moves, keeper } = game
     const pair = mode === 'pair'
+    const friend = mode === 'friend'
     const side = phase === 'flying' ? (game.next === 1 ? 2 : 1) : game.next
     const intro = s?.key === 0 || mode === 'intro'
     face(by('portrait'), game.demo ? 0 : game.difficulty)
-    by('portrait').classList.toggle('pair', pair)
+    by('portrait').classList.toggle('pair', pair || friend)
     by('mode').textContent = s
       ? (typeof s.key === 'number' ? digits(s.key + 1) + ' · ' : '') + s.title
       : mode === 'intro'
@@ -162,16 +196,35 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
                 : game.human === 1
                   ? '你执黑 · 先手'
                   : '你执白 · 后手')
+    if (friend) {
+      by('mode').textContent = '好友联机'
+      by('moves').textContent =
+        (friends.available ? '直连' : friends.state) + ' · ' + moves.length + ' 手'
+      $('#turn b').textContent =
+        friends.state ||
+        (phase === 'flying'
+          ? sideName(side) + '棋落子'
+          : game.next === game.human
+            ? '轮到你'
+            : '等待好友')
+      $('#turn small').textContent =
+        '你执' +
+        sideName(game.human) +
+        ' · ' +
+        (friends.connected ? '好友执' + sideName(game.human === 1 ? 2 : 1) : '可重连')
+    }
     $('#talk b').textContent = game.demo ? '阿绯' : keeper.name
     $('#talk span').textContent = by('caption').textContent = game.speech
     talk.hidden = !game.speech || endedGame
     by('turn').hidden = guide.hidden = by('tools').hidden = endedGame
     by('restart').hidden = !s
-    by('hint').hidden = pair || intro || mode === 'rival'
-    by('rivals').hidden = pair || !!s || game.demo
+    by('reconnect').hidden = !friend || friends.connected
+    by('hint').hidden = friend || pair || intro || mode === 'rival'
+    by('rivals').hidden = friend || pair || !!s || game.demo
     by('swap').hidden = !pair
     button('hint').disabled = phase !== 'ready' || game.marked >= 0
-    button('undo').disabled = !game.canUndo
+    button('undo').disabled = friend ? !friends.canAsk : !game.canUndo
+    by('undo').hidden = friend && !friends.connected
     by('skip').hidden = by('freeze').hidden = !playingMovie
     by('photoHint').hidden = !game.frozen
     $('#freeze span').textContent = game.frozen ? '继续' : '定格'
@@ -183,8 +236,11 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
       camera.hidden = true
       if (!playingMovie) result()
     }
-    $('#guide span').textContent =
-      phase !== 'ready'
+    $('#guide span').textContent = friend
+      ? !friends.connected
+        ? '棋局已保留 · 点重连'
+        : ''
+      : phase !== 'ready'
         ? ''
         : intro
           ? game.hint < 0
@@ -252,9 +308,10 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     if (key === 'h') document.body.classList.toggle('clean')
     if (key === 'r') preset('home')
     if (key === 'v' && !game.endedGame) camera.hidden = !camera.hidden
-    if (key === 'z' && !game.endedGame) game.undo()
+    if (key === 'z' && !game.endedGame) undo()
     if (/^[1-9]$/.test(key)) preset(views[+key - 1].dataset.view!)
   })
+  const canAim = () => (game.mode === 'friend' ? friends.canMove : game.phase === 'ready')
   const ray = new T.Raycaster(),
     ground = new T.Plane(new V(0, 1, 0), 0)
   const p = new T.Vector2()
@@ -304,7 +361,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
       start.set(e.clientX, e.clientY)
       dragged = false
       buttonIndex = e.button
-      if (!buttonIndex && game.phase === 'ready') {
+      if (!buttonIndex && canAim()) {
         game.hover = pick(e.clientX, e.clientY)
         game.pressed = game.hover >= 0 && !game.board[game.hover]
         if (e.pointerType === 'touch' && game.hover >= 0)
@@ -321,7 +378,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     const here = new T.Vector2(e.clientX, e.clientY),
       prev = pointers.get(e.pointerId)
     if (!prev) {
-      if (e.pointerType === 'mouse' && game.phase === 'ready') {
+      if (e.pointerType === 'mouse' && canAim()) {
         const h = pick(here.x, here.y)
         game.hover = h
         canvas.style.cursor = h === -1 ? 'grab' : 'pointer'

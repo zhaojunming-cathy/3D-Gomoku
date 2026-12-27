@@ -7,6 +7,7 @@
     "build": "tsc --noEmit && node scripts/build.mjs",
     "start": "node server/main.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:friends": "npm run build && node tests/friends.mjs",
     "smoke": "node scripts/build.mjs --test && node tests/browser.mjs && node tests/journey-browser.mjs",
     "release": "npm run build && node tests/packages.mjs && node tests/release.mjs && node tests/loading.mjs && node tests/touch.mjs",
     "showcase": "node scripts/build.mjs --test && node scripts/showcase.mjs",

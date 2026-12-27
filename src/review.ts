@@ -43,7 +43,13 @@ export class Review {
     by('versions').hidden = !g.puzzle
     by('replayName').textContent =
       g.puzzle?.title ??
-      (g.mode === 'pair' ? '同屏双人' : g.demo ? '灵兽降临' : '与' + g.keeper.name + '对弈')
+      (g.mode === 'friend'
+        ? '好友联机'
+        : g.mode === 'pair'
+          ? '同屏双人'
+          : g.demo
+            ? '灵兽降临'
+            : '与' + g.keeper.name + '对弈')
     this.select(!!g.puzzle && !g.solved)
   }
   private select(example: boolean) {
