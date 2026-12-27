@@ -8,7 +8,7 @@ const b = await chromium.launch({
 try {
   const p = await b.newPage({ viewport: { width: 800, height: 450 } })
   p.on('pageerror', (e) => console.log(e.message))
-  await p.goto(pathToFileURL(process.cwd() + '/dist/test.html').href)
+  await p.goto(pathToFileURL(process.cwd() + '/dist/test.html').href + '#intro')
   await p.waitForFunction(() => !!window.game, null, { timeout: 25000 })
   await p.locator('#loading').waitFor({ state: 'hidden', timeout: 30000 })
   await p.evaluate(() => {

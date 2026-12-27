@@ -29,7 +29,7 @@ try {
     let x = 37264
     Math.random = () => (x = (Math.imul(1664525, x) + 1013904223) >>> 0) / 4294967296
   })
-  await p.goto(pathToFileURL(process.cwd() + '/dist/test.html').href)
+  await p.goto(pathToFileURL(process.cwd() + '/dist/test.html').href + '#intro')
   await p.waitForFunction(() => window.game != null, null, { timeout: 40000 })
   await p.locator('#loading').waitFor({ state: 'hidden', timeout: 30000 })
   await p.evaluate(

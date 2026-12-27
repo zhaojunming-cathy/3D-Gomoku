@@ -1,300 +1,216 @@
 import * as T from 'three'
-import {
-  createElement,
-  Play,
-  Pause,
-  Camera,
-  Home,
-  Expand,
-  Shrink,
-  Volume2,
-  VolumeX,
-  Settings2,
-  RotateCcw,
-  Undo2,
-  PawPrint,
-  UsersRound,
-  Sparkles,
-  Eye,
-  Orbit,
-  Scan,
-  Plus,
-  X,
-  ArrowLeft,
-  Flame,
-  Waves,
-  CircleHelp,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide'
+import { aimingLens } from './lens'
 import { V, clamp } from './art'
-import { Match, type Mode } from './game'
 import { id, inside } from './rules.ts'
-const icons: Record<string, typeof Camera> = {
-  pause: Pause,
-  play: Play,
-  cam: Camera,
-  home: Home,
-  expand: Expand,
-  shrink: Shrink,
-  sound: Volume2,
-  mute: VolumeX,
-  settings: Settings2,
-  replay: RotateCcw,
-  undo: Undo2,
-  paw: PawPrint,
-  people: UsersRound,
-  stars: Sparkles,
-  eye: Eye,
-  orbit: Orbit,
-  top: Scan,
-  new: Plus,
-  exit: X,
-  back: ArrowLeft,
-  flame: Flame,
-  wave: Waves,
-  help: CircleHelp,
-  book: BookOpen,
-  prev: ChevronLeft,
-  next: ChevronRight,
-}
-const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!
-const by = (id: string) => $('#' + id)
-const checkbox = (id: string) => $<HTMLInputElement>('#' + id)
-const button = (id: string) => $<HTMLButtonElement>('#' + id)
-function setIcon(el: HTMLElement, key: string) {
-  el.querySelector('svg')?.remove()
-  el.prepend(createElement(icons[key]))
-  if (el.title) el.setAttribute('aria-label', el.title)
-}
-type Options = {
-  level: number
-  quality: number
-  movie: boolean
-  music: boolean
-  mute: boolean
-  fps?: boolean
-}
-export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number) => void) {
+import type { Match } from './game'
+import type { Hall } from './hall'
+import { count, digits, goalText, sideName, teaching } from './journey'
+import { $, by, button, face, notice, plate, setIcon, stars } from './ui'
+
+export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
   const { audio, rig, fox } = game
-  const localServer =
-    location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname)
-  const hosted = !localServer && location.protocol !== 'file:'
-  const dialog = $<HTMLDialogElement>('#menu'),
-    camera = by('cameraMenu')
-  const talk = by('talk'),
+  const { dialog, journal } = hall
+  const lens = aimingLens(game)
+  const touch = matchMedia('(pointer:coarse)')
+  const camera = by('cameraMenu'),
+    talk = by('talk'),
     guide = by('guide')
-  const target = new V()
-  const canvas = renderer.domElement
+  const canvas = renderer.domElement,
+    target = new V()
   const views = Array.from(camera.querySelectorAll<HTMLElement>('[data-view]'))
-  const settings: Options = { level: 1, quality: 1, movie: game.cinema, music: true, mute: false }
-  try {
-    Object.assign(settings, JSON.parse(localStorage.getItem('yijing_options') || '{}'))
-  } catch {}
-  const save = () => {
-    try {
-      localStorage.setItem('yijing_options', JSON.stringify(settings))
-    } catch {}
+  canvas.tabIndex = -1
+  canvas.setAttribute('aria-label', '十五路五子棋棋盘，拖动环视，点交叉点落子')
+  by('skip').onclick = () => game.skip()
+  by('freeze').onclick = () => game.toggleFreeze()
+  by('again').onclick = () => game.replay()
+  by('undo').onclick = () => game.undo()
+  by('swap').onclick = () => {
+    rig.go(
+      rig.now.angle + Math.PI,
+      (rig.now.pitch * 180) / Math.PI,
+      rig.now.distance,
+      rig.now.target.clone(),
+      game.reduced ? 0 : 0.55,
+    )
+    rig.mode = 'free'
   }
-  for (const el of document.querySelectorAll<HTMLElement>('[data-i]')) setIcon(el, el.dataset.i!)
-  checkbox('movie').checked = game.cinema = settings.movie
-  checkbox('music').checked = audio.bgm = settings.music
-  if (![0, 1, 2].includes(settings.quality)) settings.quality = 1
-  checkbox('showFps').checked = !!settings.fps
-  by('fps').hidden = !settings.fps
-  by('showFps').onchange = () => {
-    settings.fps = checkbox('showFps').checked
-    by('fps').hidden = !settings.fps
-    save()
+  by('hint').onclick = () => {
+    if (game.reveal() < 0) notice('这条路很难在限手内取胜，试试悔棋。')
   }
-  audio.muted = settings.mute
-  setIcon(by('sound'), audio.muted ? 'mute' : 'sound')
-  $<HTMLSelectElement>('#level').selectedIndex = game.difficulty = settings.level
-  $<HTMLSelectElement>('#quality').selectedIndex = settings.quality
-  resize(settings.quality)
-  let hintTimer = 0
-  function notice(text: string) {
-    by('notice').textContent = text
-    by('notice').hidden = false
-    clearTimeout(hintTimer)
-    hintTimer = window.setTimeout(() => (by('notice').hidden = true), 2000)
+  function result() {
+    const { winner, puzzle: s, score, solved } = game
+    const campaign = typeof s?.key === 'number'
+    const final = s?.key === count - 1
+    const pair = game.mode === 'pair'
+    const side = winner === 1 ? '墨灵' : '玉兔'
+    $('#result small').textContent = s
+      ? (campaign ? '第 ' + digits(Number(s.key) + 1) + ' 关 · ' : '') + s.title
+      : winner
+        ? (winner === 1 ? '玄澜破云' : '曦羽燎原') + ' · ' + game.moves.length + ' 手'
+        : '不分伯仲'
+    $('#result strong').textContent = s
+      ? solved
+        ? game.held
+          ? '守阵成功'
+          : final
+            ? journal.cleared === count
+              ? '五境通关'
+              : '星河破局'
+            : '破局成功'
+        : game.phase === 'limit'
+          ? '手数用尽'
+          : '惜败'
+      : winner
+        ? side + '胜'
+        : '和棋'
+    by('resultMark').hidden = !(solved || (pair && winner)) || game.demo
+    by('resultMark').textContent = s ? (score === 3 ? '圆满' : '过关') : '胜'
+    by('medals').hidden = !s || !solved
+    by('medals').innerHTML = s && solved ? stars(score) : ''
+    const record = journal.rivals[game.difficulty]
+    by('verdict').textContent = s
+      ? solved
+        ? !campaign
+          ? '连续破局 ' + journal.streak() + ' 天 · 明日再会'
+          : score === 3
+            ? game.used +
+              ' 手完成 · ' +
+              (journal.cleared === count ? '五卷通关' : journal.earned + ' 星已收集')
+            : (game.usedHint ? '未用提示可加一星' : '') +
+              (game.usedHint && game.rewound ? ' · ' : '') +
+              (game.rewound ? '不悔棋可加一星' : '')
+        : teaching(s)
+      : pair
+        ? '黑方 ' + journal.pair.wins + '　∶　' + journal.pair.losses + ' 白方'
+        : game.demo
+          ? '五子相连，灵兽降临。'
+          : (winner === 0 ? '和棋' : solved ? '你赢了' : game.keeper.name + '胜') +
+            ' · ' +
+            record.wins +
+            ' 胜 ' +
+            record.losses +
+            ' 负 ' +
+            record.draws +
+            ' 和'
+    by('again').hidden = !winner
+    $('#review span').textContent = s && !solved ? '看解法' : '复盘'
+    by('improve').hidden = !s || !solved || score === 3
+    by('resultsList').hidden = game.demo
+    by('leave').hidden = !!s && !campaign
+    plate(by('resultsList'), s ? (campaign ? '关卡图卷' : '主庭') : pair ? '自由对弈' : '换对手')
+    plate(
+      by('rematch'),
+      s
+        ? solved
+          ? !campaign
+            ? '关卡图卷'
+            : final
+              ? '挑战星阑'
+              : '下一关'
+          : '再试一次'
+        : game.demo
+          ? journal.current
+            ? '继续棋局'
+            : '自由对弈'
+          : '再来一局',
+    )
+    by('result').classList.toggle('success', solved || (!!winner && pair))
   }
   function update() {
-    const { phase, mode, playingMovie, endedGame, moves, winner } = game
-    const pair = mode === 'pair',
-      black = phase === 'flying' ? game.next === 2 : game.next === 1
-    by('mode').textContent =
-      mode === 'intro'
+    if (hall.atTitle) return
+    hall.track()
+    const { phase, puzzle: s, mode, playingMovie, endedGame, moves, keeper } = game
+    const pair = mode === 'pair'
+    const side = phase === 'flying' ? (game.next === 1 ? 2 : 1) : game.next
+    const intro = s?.key === 0 || mode === 'intro'
+    face(by('portrait'), game.demo ? 0 : game.difficulty)
+    by('portrait').classList.toggle('pair', pair)
+    by('mode').textContent = s
+      ? (typeof s.key === 'number' ? digits(s.key + 1) + ' · ' : '') + s.title
+      : mode === 'intro'
         ? '墨灵唤龙'
         : mode === 'rival'
           ? '玉兔引凤'
           : pair
             ? '同屏双人'
-            : (game.online ? 'DeepSeek' : '本地 AI') + ' · ' + game.difficultyNames[game.difficulty]
-    by('moves').textContent = (game.demo ? '试演 · ' : '') + moves.length + ' 手'
-    by('turn').classList.toggle('white', !black)
-    by('turn').hidden = endedGame
+            : keeper.name + ' · ' + keeper.rank
+    by('moves').textContent = s
+      ? s.kind + ' · ' + (game.remaining > 0 ? goalText(s, game.remaining) : '最后一手')
+      : (mode === 'game' ? (game.online ? 'DeepSeek · ' : '本地 AI · ') : '') + moves.length + ' 手'
+    $('#turn i').className = 'relic ' + (side === 1 ? 'black' : 'white')
     $('#turn b').textContent =
       phase === 'thinking'
-        ? '阿绯思考中…'
+        ? keeper.name + '思考中…'
         : phase === 'flying'
-          ? black
+          ? side === 1
             ? '墨灵落子'
             : '玉兔落子'
           : pair
-            ? black
-              ? '黑方 · 墨灵'
-              : '白方 · 玉兔'
-            : '轮到你 · 黑棋'
-    const tactic = game.message && !game.demo ? '上一手 · ' + game.message : ''
-    $('#turn small').textContent =
-      mode === 'game'
-        ? game.remote
-          ? '正在等待 DeepSeek'
-          : game.networkInfo || tactic || (game.online ? '本地筛选 · DeepSeek 选点' : '本地 AI 对弈')
-        : tactic
-    by('onlineSwitch').hidden = hosted || mode !== 'game'
-    checkbox('llm').checked = game.online
-    $('#talk span').textContent = game.speech
-    by('caption').textContent = game.speech
-    talk.hidden = !game.speech
-    by('return').hidden = !game.demo || !game.saved
-    button('undo').disabled = moves.length <= game.base
-    button('demo').disabled = !game.demo && (phase === 'thinking' || phase === 'flying')
-    by('freeze').hidden = by('skip').hidden = !playingMovie
+            ? sideName(side) + '方落子'
+            : '轮到你 · ' + sideName(side) + '棋'
+    $('#turn small').textContent = game.remote
+      ? '正在等待 DeepSeek'
+      : game.networkInfo ||
+        (phase === 'ready' && game.message && !intro
+          ? '上一手 · ' + game.message
+          : s
+            ? keeper.name + ' · ' + (s.defend ? '守住棋路' : '挑战中')
+            : pair
+              ? '轮流落子'
+              : game.demo
+                ? ''
+                : game.human === 1
+                  ? '你执黑 · 先手'
+                  : '你执白 · 后手')
+    $('#talk b').textContent = game.demo ? '阿绯' : keeper.name
+    $('#talk span').textContent = by('caption').textContent = game.speech
+    talk.hidden = !game.speech || endedGame
+    by('turn').hidden = guide.hidden = by('tools').hidden = endedGame
+    by('restart').hidden = !s
+    by('hint').hidden = pair || intro || mode === 'rival'
+    by('rivals').hidden = pair || !!s || game.demo
+    by('swap').hidden = !pair
+    button('hint').disabled = phase !== 'ready' || game.marked >= 0
+    button('undo').disabled = !game.canUndo
+    by('skip').hidden = by('freeze').hidden = !playingMovie
     by('photoHint').hidden = !game.frozen
     $('#freeze span').textContent = game.frozen ? '继续' : '定格'
     setIcon(by('freeze'), game.frozen ? 'play' : 'pause')
     document.body.classList.toggle('movie', playingMovie)
+    document.body.classList.toggle('finished', endedGame && !playingMovie)
     by('result').hidden = !endedGame || playingMovie
-    $('#result strong').textContent = winner === 1 ? '墨灵胜' : winner === 2 ? '玉兔胜' : '和棋'
-    $('#result small').textContent = winner
-      ? (winner === 1 ? '玄澜破云' : '曦羽燎原') + ' · ' + moves.length + ' 手'
-      : '不分伯仲'
-    by('again').hidden = !winner
-    by('rematch').textContent = game.saved ? '回到原局' : game.demo ? '从空盘开始' : '再来一局'
-    guide.hidden = endedGame
-    const intro =
-      game.hint >= 0
-        ? moves.length === game.base
-          ? '点金色花印，让三只墨灵连成四子'
-          : '点另一端的金色花印，唤醒玄澜'
-        : '自由落子 · 五子相连唤醒苍龙'
+    if (endedGame) {
+      camera.hidden = true
+      if (!playingMovie) result()
+    }
     $('#guide span').textContent =
-      phase === 'thinking'
-        ? '阿绯正准备出招'
-        : phase === 'flying'
-          ? '棋灵正在入阵'
-          : mode === 'intro'
-            ? intro
-            : mode === 'rival'
-              ? '试着封住四只玉兔的一端'
-              : moves.length === 0
-                ? '点交叉处落子 · 拖动环视'
-                : moves.length < 7
-                  ? '双击棋灵近看 · 按 R 归位'
-                  : '横、竖或斜向连成五子'
+      phase !== 'ready'
+        ? ''
+        : intro
+          ? game.hint < 0
+            ? '试试悔棋，先连成活四'
+            : moves.length === game.base
+              ? '点金色花印，先连成四子'
+              : '点另一端的花印，连五唤龙'
+          : mode === 'rival'
+            ? '试着封住四只玉兔的一端'
+            : game.marked >= 0
+              ? '金色花印是建议落点'
+              : s
+                ? s.defend
+                  ? '封住对手所有成五点'
+                  : s.key === 1
+                    ? touch.matches
+                      ? '长按放大瞄准，松手落子'
+                      : '再接一子，横向连五'
+                    : s.key === 2
+                      ? '留意斜线中间的缺口'
+                      : ''
+                : !moves.length
+                  ? '点交叉点落子 · 拖动环视'
+                  : ''
   }
   game.change = update
-  const showPanel = (name: string) => {
-    camera.hidden = true
-    for (const section of dialog.querySelectorAll('section'))
-      section.hidden = section.id !== name + 'Panel'
-    by('newInfo').textContent =
-      (game.moves.length && !game.endedGame && !game.demo) || game.saved
-        ? '开始后将替换当前对局。'
-        : '黑方先手，横竖斜连成五子或更多即胜。'
-    dialog.showModal()
-  }
-  for (const id of ['settings', 'help', 'new', 'demo']) by(id).onclick = () => showPanel(id)
-  by('cancel').onclick = () => dialog.close()
-  for (const b of document.querySelectorAll<HTMLElement>('.done')) b.onclick = () => dialog.close()
-  dialog.onclick = (e) => {
-    if (e.target !== dialog) return
-    const r = dialog.getBoundingClientRect()
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-      dialog.close()
-  }
-  dialog.onclose = () => {
-    canvas.focus({ preventScroll: true })
-  }
-  for (const el of document.querySelectorAll<HTMLElement>('[data-mode]')) {
-    el.onclick = () => {
-      dialog.close()
-      if (el.dataset.mode === 'game') game.setOnline(false)
-      game.begin(el.dataset.mode as Mode)
-    }
-  }
-  by('deepseek').onclick = () => {
-    if (button('deepseek').disabled) return
-    dialog.close()
-    game.setOnline(true)
-    game.begin('game')
-  }
-  by('undo').onclick = () => game.undo()
-  by('return').onclick = () => game.back()
-  by('again').onclick = () => game.replay()
-  by('rematch').onclick = () =>
-    game.saved ? game.back() : game.begin(game.mode === 'pair' ? 'pair' : 'game')
-  by('freeze').onclick = () => game.toggleFreeze()
-  by('skip').onclick = () => game.skip()
-  by('music').onchange = () => {
-    settings.music = audio.bgm = checkbox('music').checked
-    audio.update()
-    save()
-  }
-  by('sound').onclick = () => {
-    settings.mute = audio.muted = !audio.muted
-    setIcon(by('sound'), audio.muted ? 'mute' : 'sound')
-    audio.update()
-    save()
-  }
-  by('fs').onclick = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen()
-      else await document.documentElement.requestFullscreen()
-    } catch {
-      notice('此窗口暂不支持全屏')
-    }
-  }
-  document.onfullscreenchange = () => setIcon(by('fs'), document.fullscreenElement ? 'shrink' : 'expand')
-  by('quality').onchange = () => {
-    settings.quality = $<HTMLSelectElement>('#quality').selectedIndex
-    resize(settings.quality)
-    save()
-  }
-  by('movie').onchange = () => {
-    settings.movie = game.cinema = checkbox('movie').checked
-    save()
-  }
-  by('level').onchange = () => {
-    settings.level = game.difficulty = $<HTMLSelectElement>('#level').selectedIndex
-    save()
-    update()
-  }
-  by('deepseek').hidden = hosted
-  by('network').textContent = hosted
-    ? '网页版支持本地 AI 和同屏双人。阿绯会在你的浏览器里计算棋步。'
-    : '离线版使用本地 AI。双击「启动弈境.command」，在「新对局」里选择 DeepSeek。'
-  if (localServer) {
-    void fetch('/api/status')
-      .then((r) => r.json())
-      .then(({ enabled, game: id }) => {
-        if (id !== 'yijing') return
-        checkbox('llm').disabled = button('deepseek').disabled = !enabled
-        by('deepseekNote').textContent = enabled
-          ? '发送棋谱和候选点，按 API 用量计费'
-          : '请在本机服务中配置密钥后重启'
-        by('network').textContent = enabled
-          ? '在「新对局」中选择 DeepSeek 后，将发送棋谱和候选落点，按 API 用量计费。超时自动改用本地 AI。试演和双人对局不联网。'
-          : '未配置密钥，当前使用本地 AI。'
-      })
-      .catch(() => {})
-  }
-  by('llm').onchange = () => {
-    game.setOnline(checkbox('llm').checked)
-  }
   by('view').onclick = () => {
     camera.hidden = !camera.hidden
   }
@@ -308,10 +224,18 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
   for (const el of views) el.onclick = () => preset(el.dataset.view!)
   document.addEventListener('pointerdown', (e) => {
     if (!(e.target as HTMLElement).closest('#view,#cameraMenu')) camera.hidden = true
-    if (!game.frozen && !(e.target as HTMLElement).closest('#sound')) audio.unlock()
   })
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || e.ctrlKey || dialog.open || e.repeat || !by('collection').hidden) return
+    if (
+      hall.atTitle ||
+      e.metaKey ||
+      e.altKey ||
+      e.ctrlKey ||
+      dialog.open ||
+      e.repeat ||
+      !by('collection').hidden
+    )
+      return
     const key = e.key.toLowerCase()
     if (e.code === 'Space' && game.playingMovie) {
       e.preventDefault()
@@ -319,13 +243,16 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
       return
     }
     if (key === 'escape') {
-      camera.hidden = true
-      if (game.playingMovie) game.skip()
+      if (!camera.hidden) camera.hidden = true
+      else if (document.body.classList.contains('clean')) document.body.classList.remove('clean')
+      else if (game.playingMovie) game.skip()
+      else if (!game.endedGame) hall.show('pause')
+      return
     }
     if (key === 'h') document.body.classList.toggle('clean')
     if (key === 'r') preset('home')
-    if (key === 'v' && !game.playingMovie) camera.hidden = !camera.hidden
-    if (key === 'z' && !game.playingMovie) game.undo()
+    if (key === 'v' && !game.endedGame) camera.hidden = !camera.hidden
+    if (key === 'z' && !game.endedGame) game.undo()
     if (/^[1-9]$/.test(key)) preset(views[+key - 1].dataset.view!)
   })
   const ray = new T.Raycaster(),
@@ -340,7 +267,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
   const person = new T.Sphere(new V(), 1.18)
   const ball = new T.Sphere(new V(), 0.405),
     head = new T.Sphere(foxHead, 1.96)
-  function pick(x: number, y: number) {
+  function pick(x: number, y: number, flat = false) {
     if (rig.camera.position.y < 0.03) return -1
     p.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight)
     ray.setFromCamera(p, rig.camera)
@@ -350,6 +277,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
     if (point && inside(Math.round(point.x), Math.round(point.z))) {
       item = id(Math.round(point.x), Math.round(point.z))
     }
+    if (flat) return item
     for (const s of game.team.list) {
       ball.center.copy(s.point)
       ball.center.y += 0.441
@@ -369,6 +297,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
+    if (!camera.hidden) camera.hidden = true
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, new T.Vector2(e.clientX, e.clientY))
     if (pointers.size === 1) {
@@ -378,8 +307,11 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
       if (!buttonIndex && game.phase === 'ready') {
         game.hover = pick(e.clientX, e.clientY)
         game.pressed = game.hover >= 0 && !game.board[game.hover]
+        if (e.pointerType === 'touch' && game.hover >= 0)
+          lens.hold(e.clientX, e.clientY, pick(e.clientX, e.clientY, true))
       }
     } else {
+      lens.close()
       dragged = true
       game.pressed = false
       game.hover = -1
@@ -396,7 +328,13 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
       }
       return
     }
-    if (!dragged && here.distanceTo(start) < 5) return
+    if (lens.active) {
+      lens.aim(here.x, here.y, pick(here.x, here.y, true))
+      prev.copy(here)
+      return
+    }
+    if (!dragged && here.distanceTo(start) < (e.pointerType === 'touch' ? 8 : 5)) return
+    if (!dragged) lens.close()
     dragged = true
     game.directing = false
     game.pressed = false
@@ -415,10 +353,21 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
   canvas.onpointerup = (e) => {
     if (!pointers.has(e.pointerId)) return
     pointers.delete(e.pointerId)
+    const magnified = lens.active
+    lens.close()
     game.pressed = false
-    if (!dragged && buttonIndex === 0 && !game.playingMovie && !game.endedGame) {
-      const h = pick(e.clientX, e.clientY)
-      if (h === -3) {
+    if (
+      !dragged &&
+      !dialog.open &&
+      !hall.atTitle &&
+      buttonIndex === 0 &&
+      !game.playingMovie &&
+      !game.endedGame
+    ) {
+      const h = pick(e.clientX, e.clientY, magnified)
+      if (magnified) {
+        if (h >= 0 && !game.board[h]) game.tap(h)
+      } else if (h === -3) {
         game.hero.tapped = game.t
         audio.pluck(440, 0, 0.08)
       } else if (h === -2) game.tapFox()
@@ -429,10 +378,17 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
   }
   canvas.onpointercancel = canvas.onlostpointercapture = (e: PointerEvent) => {
     if (!pointers.delete(e.pointerId)) return
+    lens.close()
     game.pressed = false
     game.hover = -1
     canvas.style.cursor = 'grab'
   }
+  addEventListener('blur', () => {
+    lens.close()
+    pointers.clear()
+    game.pressed = false
+    game.hover = -1
+  })
   canvas.onpointerleave = () => {
     game.hover = -1
   }
@@ -450,7 +406,10 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
   let tw = 0,
     th = 0
   return () => {
-    if (!game.speech || game.playingMovie) {
+    if (document.body.dataset.sight !== rig.mode) document.body.dataset.sight = rig.mode
+    const isHome = rig.mode === 'home'
+    if (by('home').hidden !== isHome) by('home').hidden = isHome
+    if (!game.speech || game.endedGame) {
       if (!talk.hidden) talk.hidden = true
       guide.classList.remove('speaking')
       return
@@ -464,6 +423,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, resize: (q: number)
     fox.head.getWorldPosition(foxHead)
     const projected = foxHead.project(rig.camera)
     if (
+      rig.mode === 'top' ||
       !fox.root.visible ||
       fox.root.userData.opacity < 0.95 ||
       Math.abs(projected.x) > 0.92 ||

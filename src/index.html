@@ -9,165 +9,339 @@
     <meta name="theme-color" content="#173d3c" />
     <meta
       name="description"
-      content="在云屿上与狐狸阿绯下一盘 3D 五子棋。转动棋盘，唤醒龙凤，或邀请朋友同屏对弈。"
+      content="和五位灵狐挑战 60 道五子棋残局，游历四季山景。可选每日一局、本地 AI 或同屏双人。"
     />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='11' fill='%23173d3c'/%3E%3Crect x='10' y='10' width='24' height='24' rx='4' transform='rotate(45 22 22)' fill='none' stroke='%23e9c783' stroke-width='2'/%3E%3Cg fill='%23f6dc9b'%3E%3Ccircle cx='22' cy='22' r='4'/%3E%3Ccircle cx='22' cy='13' r='2.4'/%3E%3Ccircle cx='22' cy='31' r='2.4'/%3E%3Ccircle cx='13' cy='22' r='2.4'/%3E%3Ccircle cx='31' cy='22' r='2.4'/%3E%3C/g%3E%3C/svg%3E"
     />
     <title>弈境 · 灵棋 | 3D 五子棋</title>
+    <!--PRELOAD-->
     <style>
       /*CSS*/
     </style>
   </head>
-  <body>
+  <body class="at-title">
     <div id="stage"></div>
-    <div id="shade"></div>
-    <div id="loading" role="status" aria-live="polite"><strong>弈境</strong><span>打开云庭…</span></div>
-    <header class="hud">
-      <div class="title bar">
-        <svg width="38" height="38" viewBox="0 0 44 44" aria-hidden="true">
-          <g fill="none" stroke="#e9c783" stroke-width="1.4">
-            <path d="M6 16Q11 5 22 5M28 6Q39 11 39 22M38 28Q33 39 22 39M16 38Q5 33 5 22" />
-            <rect x="12" y="12" width="20" height="20" rx="3" transform="rotate(45 22 22)" />
+    <svg class="motifs" width="0" height="0" aria-hidden="true">
+      <defs>
+        <linearGradient id="gilt" x2="0" y2="1">
+          <stop stop-color="#ffedac" />
+          <stop offset=".34" stop-color="#ecbd65" />
+          <stop offset=".65" stop-color="#a46827" />
+          <stop offset=".92" stop-color="#fbd585" />
+          <stop offset="1" stop-color="#905421" />
+        </linearGradient>
+        <linearGradient id="enamel" x2="0" y2="1">
+          <stop stop-color="#368379" />
+          <stop offset=".44" stop-color="#176059" />
+          <stop offset="1" stop-color="#0a3a39" />
+        </linearGradient>
+        <linearGradient id="paper" x2="0" y2="1">
+          <stop stop-color="#fffae1" />
+          <stop offset=".57" stop-color="#ffedc2" />
+          <stop offset="1" stop-color="#e7bd78" />
+        </linearGradient>
+        <linearGradient id="amber" x2="0" y2="1">
+          <stop stop-color="#fff09e" />
+          <stop offset=".52" stop-color="#ffc85f" />
+          <stop offset="1" stop-color="#df8c2c" />
+        </linearGradient>
+        <symbol id="silk" viewBox="0 0 320 64" preserveAspectRatio="none">
+          <path
+            d="M30 2H290Q293 11 304 11Q303 21 318 32Q303 43 304 53Q293 53 290 62H30Q27 53 16 53Q17 43 2 32Q17 21 16 11Q27 11 30 2Z"
+            fill="url(#gilt)"
+            stroke="#98662a"
+            stroke-width="1"
+          />
+          <path
+            d="M32 5H288Q291 14 301 14Q301 22 313 32Q301 42 301 50Q291 50 288 59H32Q29 50 19 50Q19 42 7 32Q19 22 19 14Q29 14 32 5Z"
+            fill="var(--surface)"
+            stroke="#704816"
+            stroke-width="1.1"
+          />
+          <g fill="none" stroke="currentColor" stroke-width=".9">
+            <path
+              opacity=".7"
+              d="M34 9H286Q289 17 298 17Q298 22 307 32Q298 42 298 47Q289 47 286 55H34Q31 47 22 47Q22 42 13 32Q22 22 22 17Q31 17 34 9Z"
+            />
+            <path
+              id="cloudEdge"
+              d="M20 33q10-14 18-8c5 4-1 9-3 5q3-1 1-3c-3-2-8 6-2 9c8 4 13-9 20-7q-10 2-11 8c9-6 15-1 22-5M23 32q4 11 14 8"
+            />
+            <use href="#cloudEdge" transform="translate(320 0) scale(-1 1)" />
           </g>
-          <g fill="#f6dc9b">
-            <circle cx="22" cy="22" r="3.6" />
-            <circle cx="22" cy="13.5" r="2.1" />
-            <circle cx="22" cy="30.5" r="2.1" />
-            <circle cx="13.5" cy="22" r="2.1" />
-            <circle cx="30.5" cy="22" r="2.1" />
-          </g>
-        </svg>
-        <h1>弈境</h1>
-        <i></i>
-        <div class="line"><b id="mode">云庭</b><small id="moves"></small></div>
+          <path d="M19 32l5-3 5 3-5 3zM301 32l-5-3-5 3 5 3z" fill="currentColor" />
+        </symbol>
+        <symbol id="wish" viewBox="0 0 40 40">
+          <path
+            d="M20 2L25 13L38 15L28.5 24.5L31 37L20 31L9 37L11.5 24.5L2 15L15 13Z"
+            stroke="var(--rim,#995a19)"
+            stroke-width="2"
+            stroke-linejoin="round"
+            fill="currentColor"
+          />
+          <path
+            d="M20 4L20 21L5 16L16 14Z M20 21L30 35L20 29Z M20 21L36 16L28 24Z"
+            fill="#fff8cf"
+            opacity=".62"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <main id="lobby" aria-label="弈境主庭">
+      <div id="titleArt"></div>
+      <div class="petals" aria-hidden="true"></div>
+      <div class="topButtons">
+        <button id="titleSound" class="round" data-i="sound" title="声音"></button>
+        <button id="preferences" class="round" data-i="settings" title="设置"></button>
       </div>
-      <div class="bar utilities">
-        <button id="album" data-i="book" title="云庭造型册 (G)"></button>
-        <button id="sound" data-i="sound" title="声音"></button>
-        <button id="fs" data-i="expand" title="全屏"></button>
-        <button id="help" data-i="help" title="玩法与操作"></button>
-        <button id="settings" data-i="settings" title="对局设置"></button>
+      <div class="hall">
+        <h1 aria-label="弈境 · 灵棋"><span class="seal">灵棋</span></h1>
+        <div class="tagline"><i></i>五子棋<i></i></div>
+        <div id="entrances">
+          <button id="begin" class="plaque"><span>开始闯关</span></button>
+          <button id="new" class="plaque ivory"><span>自由对弈</span></button>
+          <div class="portals">
+            <button id="map"><i class="relic scroll"></i><span>关卡图卷</span></button>
+            <button id="daily"><i class="relic lantern"></i><span>每日一局</span></button>
+            <button id="pair"><i class="relic table"></i><span>同屏双人</span></button>
+          </div>
+        </div>
+        <div id="boarding" hidden>
+          <div class="companions"><i class="relic black"></i><i class="relic white"></i></div>
+          <h2 id="boundFor"></h2>
+          <p id="loadingTip"></p>
+          <button class="subtle" id="cancelLoad" data-i="back">返回主庭</button>
+        </div>
+        <div id="loading" role="status" aria-live="polite">
+          <div class="track">
+            <div id="fill"></div>
+            <div class="beads"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div><span id="step">展开山水长卷…</span><b id="percent"></b></div>
+          <button id="retry" class="plaque" hidden>重新进入</button>
+        </div>
       </div>
-    </header>
-    <div id="talk" hidden><b>阿绯</b><span></span></div>
-    <div class="hud" id="turn">
-      <span class="coin"></span>
-      <div><b></b><small></small></div>
+      <div id="resumeNote" hidden></div>
+    </main>
+    <div id="playArea">
+      <div id="shade"></div>
+      <div id="lens" hidden aria-hidden="true">
+        <canvas id="aimChart" width="640" height="640" hidden></canvas>
+        <canvas id="aimGlass" width="256" height="256"></canvas>
+        <span id="aimLabel"></span>
+      </div>
+      <header class="hud">
+        <button id="chapter" class="banner" title="查看本局">
+          <i id="portrait" class="avatar"></i>
+          <span><b id="mode"></b><small id="moves"></small></span>
+        </button>
+        <div class="topButtons">
+          <button id="sound" data-i="sound" class="round" title="声音"></button>
+          <button id="scenery" data-i="scene" class="round" title="切换山景"></button>
+          <button id="settings" data-i="pause" class="round" title="暂停与菜单"></button>
+        </div>
+      </header>
+      <div id="talk" hidden><b></b><span></span></div>
+      <div id="tools" class="hud">
+        <div class="dock">
+          <button id="view" data-i="eye" title="视角 (V)"><span>视角</span></button>
+          <button id="home" data-i="home" hidden title="回到棋盘 (R)"><span>归位</span></button>
+          <button id="undo" data-i="undo" title="悔棋 (Z)"><span>悔棋</span></button>
+        </div>
+        <div class="dock">
+          <button id="hint" title="提示"><i class="relic lotus"></i><span>提示</span></button>
+          <button id="restart" data-i="replay" title="重试此关"><span>重试</span></button>
+          <button id="rivals" data-i="paw" title="切换对手"><span>换对手</span></button>
+          <button id="swap" data-i="turn" title="棋盘转向另一面"><span>转向</span></button>
+        </div>
+      </div>
+      <div class="hud" id="turn" aria-live="polite">
+        <i class="relic black"></i>
+        <div><b></b><small></small></div>
+      </div>
+      <div id="guide" aria-live="polite"><span></span><em id="caption"></em></div>
+      <div id="cameraMenu" class="popover" hidden>
+        <button data-view="home" data-i="home">对弈</button>
+        <button data-view="top" data-i="top">俯视</button>
+        <button data-view="close" data-i="eye">近看棋灵</button>
+        <button data-view="fox" data-i="paw">灵狐特写</button>
+        <button data-view="tour" data-i="orbit">巡游</button>
+        <button data-view="hero" data-i="people">听岚</button>
+        <button data-view="keeper" data-i="paw">罐边来客</button>
+        <button data-view="island" data-i="wave">云屿</button>
+        <button data-view="pavilion" data-i="house">松风亭</button>
+        <button id="visit" data-i="book">图鉴</button>
+      </div>
+      <button id="freeze" class="chip" data-i="pause" hidden><span>定格</span></button>
+      <div id="photoHint" hidden>拖动环视 · 空格继续</div>
+      <button id="skip" class="chip" hidden>跳过演出</button>
+      <section id="result" aria-live="polite" hidden>
+        <div id="medals"></div>
+        <div id="resultMark" class="stamp" hidden></div>
+        <small></small><strong></strong>
+        <p id="verdict"></p>
+        <div class="row">
+          <button id="resultsList" class="plaque ivory">关卡图卷</button>
+          <button id="rematch" class="plaque">再来一局</button>
+        </div>
+        <div class="row recap">
+          <button id="review" class="subtle" data-i="book"><span>复盘</span></button>
+          <button id="again" class="subtle" data-i="play">演出</button>
+          <button id="improve" class="subtle" data-i="replay">争三星</button>
+          <button id="leave" class="subtle" data-i="house">主庭</button>
+        </div>
+      </section>
     </div>
     <div id="notice" role="status" hidden></div>
-    <output id="fps" hidden></output>
-    <div class="hud" id="tools">
-      <div class="bar views">
-        <button id="view" data-i="cam" title="切换视角 (V)"><span>视角</span></button>
-        <button id="home" data-i="home" title="回到对弈视角 (R)"></button>
-        <i></i>
-        <button id="undo" data-i="undo" title="悔棋 (Z)"><span>悔棋</span></button>
-      </div>
-      <div class="bar actions">
-        <button id="return" data-i="back" title="返回原局" hidden><span>回到原局</span></button>
-        <button id="demo" data-i="stars" title="奇迹试演"><span>试演</span></button>
-        <button id="new" data-i="new" class="primary"><span>新对局</span></button>
-      </div>
-    </div>
-    <div id="guide" aria-live="polite"><span></span><em id="caption"></em></div>
-    <div id="cameraMenu" class="popover" hidden>
-      <button id="visit" data-i="book">云庭造型册<kbd>G</kbd></button>
-      <button data-view="home" data-i="home">对弈<kbd>1</kbd></button>
-      <button data-view="top" data-i="top">俯视<kbd>2</kbd></button>
-      <button data-view="close" data-i="eye">棋子身边<kbd>3</kbd></button>
-      <button data-view="fox" data-i="paw">阿绯特写<kbd>4</kbd></button>
-      <button data-view="tour" data-i="orbit">环岛巡游<kbd>5</kbd></button>
-      <button data-view="hero" data-i="people">听岚执子<kbd>6</kbd></button>
-      <button data-view="keeper" data-i="paw">罐边来客<kbd>7</kbd></button>
-      <button data-view="island" data-i="wave">云屿全景<kbd>8</kbd></button>
-      <button data-view="pavilion" data-i="home">松风亭<kbd>9</kbd></button>
-    </div>
-    <button id="freeze" class="bar" data-i="pause" hidden><span>定格</span></button>
-    <div id="photoHint" hidden>拖动环视 · 滚轮推近 · 空格继续</div>
-    <button id="skip" class="bar" hidden>跳过演出 <kbd>Esc</kbd></button>
-    <section id="result" hidden>
-      <div><small></small><strong></strong></div>
-      <button id="again" data-i="replay">重看</button>
-      <button id="rematch" class="primary">再来一局</button>
-    </section>
-    <dialog id="menu">
-      <button id="cancel" data-i="exit" title="关闭"></button>
-      <section id="newPanel">
-        <small>云庭 · 十五路</small>
-        <h2>开启新对局</h2>
-        <p id="newInfo">黑方先手，横竖斜连成五子或更多即胜。</p>
-        <button class="choice" data-mode="game" data-i="paw">
-          <span>阿绯 · 本地 AI<small>你执黑棋，阿绯执白棋。可离线游玩</small></span>
-        </button>
-        <button class="choice" id="deepseek" data-i="stars" disabled>
-          <span
-            >阿绯 · DeepSeek<small id="deepseekNote">请先双击「启动弈境.command」打开联网版</small></span
-          >
-        </button>
-        <button class="choice" data-mode="pair" data-i="people">
-          <span>同屏双人<small>两位玩家轮流落子</small></span>
-        </button>
+    <dialog id="menu" aria-labelledby="menuTitle">
+      <div class="scrollwork" aria-hidden="true"></div>
+      <button id="cancel" class="round" data-i="exit" title="关闭"></button>
+      <button id="previous" class="round" data-i="back" title="返回" hidden></button>
+      <h2 id="menuTitle"></h2>
+      <section id="mapPanel" hidden>
+        <div class="mapSky"></div>
+        <div class="mapHeader">
+          <button id="priorBook" class="round" data-i="prev" title="上一卷"></button>
+          <div>
+            <small id="chapterIndex"></small>
+            <h2 id="chapterName"></h2>
+          </div>
+          <button id="nextBook" class="round" data-i="next" title="下一卷"></button>
+        </div>
+        <div id="chapterSeal"></div>
+        <div id="chapterMark" class="stamp" hidden></div>
+        <div id="route">
+          <svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+        <div id="studyCard">
+          <canvas id="mapDiagram" width="320" height="320" aria-label="关卡棋局预览"></canvas>
+          <div>
+            <small id="lessonNumber"></small>
+            <h3 id="lessonName"></h3>
+            <p id="lessonTip"></p>
+          </div>
+          <button id="playStudy" class="plaque">入局</button>
+        </div>
+        <div id="books"></div>
       </section>
-      <section id="demoPanel">
-        <small>灵兽降临</small>
-        <h2>奇迹试演</h2>
-        <p>从关键一手开始。试演中可随时回到原局。</p>
-        <button class="choice" data-mode="intro" data-i="wave">
-          <span>墨灵唤龙<small>顺着金色花印下两手，冲破阿绯的防线</small></span>
-        </button>
-        <button class="choice" data-mode="rival" data-i="flame">
-          <span>玉兔引凤<small>挡住白棋的一端，看阿绯如何反击</small></span>
-        </button>
+      <section id="dailyPanel" hidden>
+        <small id="calendar"></small>
+        <div class="dailyBoard">
+          <canvas id="todayDiagram" width="470" height="470" aria-label="今日棋局预览"></canvas>
+        </div>
+        <h3 id="dailyGoal"></h3>
+        <p id="dailyNote"></p>
+        <button id="dailyStart" class="plaque">前去挑战</button>
       </section>
-      <section id="settingsPanel">
-        <small>云庭</small>
-        <h2>对局设置</h2>
-        <label
-          >阿绯的棋力<select id="level">
-            <option>初识</option>
-            <option selected>切磋</option>
-            <option>高手</option>
-          </select></label
+      <section id="duelPanel" hidden>
+        <div id="opponents"></div>
+        <div class="duelVista">
+          <div>
+            <small id="rank"></small>
+            <h3 id="opponentName"></h3>
+            <b id="opponentStyle"></b>
+            <p id="record"></p>
+          </div>
+          <i class="avatar"></i>
+          <button id="duelScene" class="chip" data-i="scene"><span></span></button>
+        </div>
+        <div class="sides">
+          <button data-side="1"><i class="relic black"></i>执黑先行</button>
+          <button data-side="2"><i class="relic white"></i>执白后行</button>
+        </div>
+        <label id="optionalAI" hidden
+          ><input id="deepseek" type="checkbox" />请 DeepSeek 选点<span
+            >发送棋谱及候选点，按 API 用量计费</span
+          ></label
         >
-        <label>胜局运镜<input type="checkbox" id="movie" checked /></label>
-        <label>琴曲<input type="checkbox" id="music" checked /></label>
-        <label
-          >画面<select id="quality">
-            <option value="0">流畅</option>
-            <option value="1" selected>自适应</option>
-            <option value="2">精细</option>
-          </select></label
-        >
-        <label>显示帧率 <input type="checkbox" id="showFps" /></label>
-        <label id="onlineSwitch">本局使用 DeepSeek<input type="checkbox" id="llm" disabled /></label>
-        <p id="network"></p>
-        <button class="primary done">完成</button>
+        <div class="row">
+          <button class="plaque ivory" data-mode="pair">同屏双人</button
+          ><button class="plaque" data-mode="game">开始对弈</button>
+        </div>
+        <small class="replaceNote"></small>
       </section>
-      <section id="helpPanel">
-        <small>自由五子棋</small>
-        <h2>在云庭对弈</h2>
-        <p>
-          墨灵「墨团」执黑先手，玉兔「团雪」执白。点交叉点落子，横、竖或斜向连成五子或更多即胜。无禁手。
-        </p>
+      <section id="scenePanel" hidden>
+        <button id="auto" class="automatic" data-i="stars">随对手和章节变换</button>
+        <div id="landscapes"></div>
+        <p>可在棋局中随时换景，保留落子和回合。</p>
+      </section>
+      <section id="pausePanel" hidden>
+        <div id="pausedAt"></div>
+        <button id="continue" class="plaque">继续对弈</button>
+        <div class="actions">
+          <button id="reset" data-i="replay">重新开局</button>
+          <button id="choose" data-i="scroll">关卡图卷</button>
+          <button id="change" data-i="paw">自由对弈</button>
+          <button id="options" data-i="settings">游戏设置</button>
+          <button id="help" data-i="help">玩法</button>
+          <button id="quit" data-i="house">返回主庭</button>
+        </div>
+        <small id="saveInfo"></small>
+      </section>
+      <section id="settingsPanel" hidden>
+        <div class="toggles">
+          <label>游戏音效<input type="checkbox" id="sfx" checked /></label>
+          <label>背景琴曲<input type="checkbox" id="music" checked /></label>
+          <label>胜局演出<input type="checkbox" id="movie" checked /></label>
+          <label>省电画面<input type="checkbox" id="eco" /></label>
+          <label id="onlineSwitch" hidden>本局使用 DeepSeek<input type="checkbox" id="llm" /></label>
+        </div>
+        <div class="row">
+          <button class="subtle" data-i="help" id="how">玩法</button
+          ><button id="fs" class="subtle" data-i="expand">全屏</button>
+        </div>
+        <button class="plaque done">完成</button>
+      </section>
+      <section id="helpPanel" hidden>
         <dl>
-          <dt>环视</dt>
-          <dd>按住拖动，绕棋盘旋转或改变俯仰角</dd>
-          <dt>推近</dt>
-          <dd>滚轮或双指捏合，右键拖动或双指平移</dd>
-          <dt>逗逗它</dt>
-          <dd>点棋子、阿绯或听岚，双击棋子贴近观察</dd>
-          <dt>定格</dt>
-          <dd>胜负演出时按空格暂停。此时可以绕着龙凤旋转，空格继续。</dd>
-          <dt>归位</dt>
-          <dd>按 R 复位，1 至 9 切换镜头，H 隐藏或恢复界面</dd>
-          <dt>造型册</dt>
-          <dd>按 G 单独查看模型，左右键翻页，按 Esc 回到当前棋局</dd>
-          <dt>悔棋</dt>
-          <dd>按 Z 撤回，按 Esc 关闭面板或跳过演出</dd>
+          <dt>五子连珠</dt>
+          <dd>黑先白后，在交叉点落子。横、竖、斜向连成五子或以上即胜，无禁手。</dd>
+          <dt>残局与守阵</dt>
+          <dd>只计算你的手数。在限手内连五，或在守阵中封住对手的每一个成五点。关卡可自由选。</dd>
+          <dt>摘星</dt>
+          <dd>过关得一星。不用提示、不悔棋各加一星。首关金色花印免费，重试可重新争星。</dd>
+          <dt>看棋</dt>
+          <dd>
+            手机长按可放大瞄准，滑到空位后松手落子，滑出棋盘则取消。拖动环视，滚轮或双指缩放。点棋灵看它回应，双击拉近。点「归位」回到棋盘。
+          </dd>
+          <dt>快捷键</dt>
+          <dd>R 归位，Z 悔棋，V 视角，G 图鉴，H 隐藏界面。胜局中按空格定格，Esc 跳过。</dd>
         </dl>
-        <button class="primary done">回到棋盘</button>
+        <button class="plaque done">知道了</button>
+      </section>
+      <section id="reviewPanel" hidden>
+        <canvas
+          id="reviewBoard"
+          width="800"
+          height="800"
+          aria-label="棋谱复盘，红圈标出刚落下的棋子和可以成五的空位"
+        ></canvas>
+        <div class="notes">
+          <h3 id="replayName"></h3>
+          <div id="versions" class="sides">
+            <button id="actual">本局走法</button><button id="example">参考解法</button>
+          </div>
+          <h4 id="stoneName"></h4>
+          <p id="commentary" aria-live="polite"></p>
+          <div class="scrub">
+            <input id="through" type="range" min="0" step="1" aria-label="复盘进度" />
+            <span id="playCount"></span>
+          </div>
+          <div class="row">
+            <button id="earlier" class="round" data-i="prev" title="上一手"></button>
+            <button id="follow" class="chip" data-i="play"><span>自动播放</span></button>
+            <button id="later" class="round" data-i="next" title="下一手"></button>
+          </div>
+        </div>
+      </section>
+      <section id="resetPanel" hidden>
+        <p id="confirmLine">当前棋谱会被新棋局替换。</p>
+        <div class="row">
+          <button class="plaque ivory done">保留棋局</button
+          ><button class="plaque" id="proceed">重新开局</button>
+        </div>
       </section>
     </dialog>
     <section id="collection" aria-label="云庭造型册" hidden>
@@ -198,8 +372,6 @@
         </div>
       </div>
     </section>
-    <script>
-      /*APP*/
-    </script>
+    <!--APP-->
   </body>
 </html>

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { model, part } from './models'
+import { model, part, loadModel, ready } from './models'
 import { group, PI, rng, texture, V } from './art'
 import { spiritRig } from './spirits'
 import { makePavilion } from './garden'
@@ -105,7 +105,7 @@ function collection(scene: T.Scene): [string, Exhibit[]][] {
           note: '执黑的听岚盘膝而坐，指间捏着还在打盹的墨团。',
           make: () => model('cast', 'Tinglan'),
           yaw: -0.23,
-          alternate: () => model('cast', 'TinglanTravel'),
+          alternate: () => model('travel', 'TinglanTravel'),
           alternateNote: '长裙垂到脚面，腰间的棋盒装着她一路带来的棋子。',
         },
       ],
@@ -117,7 +117,7 @@ function collection(scene: T.Scene): [string, Exhibit[]][] {
           name: '玄澜',
           portrait: { joint: 'XHead', y: 0.491, radius: 1.984, yaw: -0.587 },
           note: '五枚水滴连成一线，玄澜踏着碧浪而来。',
-          make: () => model('guardians', 'Xuanlan'),
+          make: () => model('dragon', 'Xuanlan'),
           yaw: -0.19,
           pitch: 4,
           floating: true,
@@ -126,7 +126,7 @@ function collection(scene: T.Scene): [string, Exhibit[]][] {
           name: '曦羽',
           portrait: { joint: 'Crown', y: 0.279, radius: 1.071, yaw: 0.315 },
           note: '双翼铺开，五束曙色尾羽在金光中舒展。',
-          make: () => model('guardians', 'Xiyu'),
+          make: () => model('phoenix', 'Xiyu'),
           yaw: 0.07,
           pitch: 3,
           floating: true,
@@ -256,22 +256,22 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
   const scene = new T.Scene()
   scene.environment = world.environment
   scene.environmentIntensity = 0.482
-  const paper = texture(1024, 1024, (c) => {
-    const g = c.createRadialGradient(566, 416, 19, 566, 416, 732)
-    g.addColorStop(0, '#fff8e8')
-    g.addColorStop(0.61, '#f7e6ca')
-    g.addColorStop(1, '#e6d1ab')
-    c.fillStyle = g
-    c.fillRect(0, 0, 1024, 1024)
-    const rngPaper = rng(3285)
-    const pixels = c.getImageData(0, 0, 1024, 1024)
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const grain = (rngPaper() - 0.5) * 7
-      for (let j = 0; j < 3; j++) pixels.data[i + j] += grain
-    }
-    c.putImageData(pixels, 0, 0)
-  })
-  scene.background = paper
+  const paper = () =>
+    texture(1024, 1024, (c) => {
+      const g = c.createRadialGradient(566, 416, 19, 566, 416, 732)
+      g.addColorStop(0, '#fff8e8')
+      g.addColorStop(0.61, '#f7e6ca')
+      g.addColorStop(1, '#e6d1ab')
+      c.fillStyle = g
+      c.fillRect(0, 0, 1024, 1024)
+      const rngPaper = rng(3285)
+      const pixels = c.getImageData(0, 0, 1024, 1024)
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const grain = (rngPaper() - 0.5) * 7
+        for (let j = 0; j < 3; j++) pixels.data[i + j] += grain
+      }
+      c.putImageData(pixels, 0, 0)
+    })
   const sun = new T.DirectionalLight(0xffe9c6, 1.886)
   sun.position.set(-4.27, 7.76, 4.14)
   sun.castShadow = true
@@ -364,8 +364,24 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
     shadow.position.y = -size.y * 0.5 - 0.003
     shadow.visible = !exhibit.floating
   }
+  let request = 0
   function show(i: number, changePose = false) {
-    index = (i + entries.length) % entries.length
+    const chosen = (i + entries.length) % entries.length
+    const need =
+      chosen === 3 && changePose ? 'travel' : chosen === 4 ? 'dragon' : chosen === 5 ? 'phoenix' : null
+    const seq = ++request
+    if (need && !ready(need)) {
+      get('itemNote').textContent = '请稍候，正在迎接' + entries[chosen].name + '…'
+      void loadModel(need)
+        .then(() => {
+          if (seq === request && !panel.hidden) show(chosen, changePose)
+        })
+        .catch(() => {
+          if (seq === request) get('itemNote').textContent = '未能载入，请再试一次。'
+        })
+      return
+    }
+    index = chosen
     const exhibit = entries[index]
     posed = changePose && !!exhibit.alternate
     const slot = index + (posed ? entries.length : 0)
@@ -426,9 +442,10 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
     }
   }
   const open = () => {
-    if (game.playingMovie) return
+    if (game.playingMovie || document.body.classList.contains('at-title')) return
     get('cameraMenu').hidden = true
     game.hover = -1
+    scene.background ??= paper()
     panel.hidden = false
     document.body.classList.add('studying')
     orbit.enabled = true
@@ -436,6 +453,7 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
     get('backToGame').focus({ preventScroll: true })
   }
   function close() {
+    request++
     orbit.enabled = false
     panel.hidden = true
     setSpin(false)
@@ -448,7 +466,7 @@ export function makeStudio(renderer: T.WebGLRenderer, world: T.Scene, game: Matc
     fit()
   }
   picker.onchange = () => show(picker.selectedIndex)
-  get('album').onclick = get('visit').onclick = open
+  get('visit').onclick = open
   get('backToGame').onclick = close
   get('previousItem').onclick = () => show(index - 1)
   get('nextItem').onclick = () => show(index + 1)

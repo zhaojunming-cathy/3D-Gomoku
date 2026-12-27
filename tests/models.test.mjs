@@ -92,3 +92,47 @@ test('守护灵的四肢、颌骨、五束尾羽与翅膀层级可独立驱动',
   owns('XHead', 'DragonJaw')
   for (let i = 0; i < 5; i++) owns('Xiyu', 'Train' + i)
 })
+
+test('拆分旅装和守护灵后，各节点、材质及顶点属性和源模型完全相同', async () => {
+  const { sliceModel } = await import('../scripts/modelSlices.mjs')
+  // Compare the trees after resolving buffer indices, since repacking changes them.
+  function resolveParts(bytes) {
+    const jsonEnd = 20 + bytes.readUInt32LE(12)
+    const data = JSON.parse(bytes.toString('utf8', 20, jsonEnd))
+    assert.equal(bytes.readUInt32LE(8), bytes.byteLength)
+    assert.equal(bytes.readUInt32LE(jsonEnd) + 8 + jsonEnd, bytes.byteLength)
+    const load = (i) => {
+      const { bufferView, ...a } = data.accessors[i]
+      const { byteOffset = 0, byteLength, ...view } = data.bufferViews[bufferView]
+      const start = jsonEnd + 8 + byteOffset
+      return { a, view, values: bytes.subarray(start, start + byteLength) }
+    }
+    function part(idx) {
+      const { mesh, children, ...node } = data.nodes[idx]
+      const shapes = data.meshes[mesh]?.primitives.map((p) => ({
+        indices: load(p.indices),
+        material: data.materials[p.material],
+        attributes: Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, load(i)])),
+      }))
+      return { node, shapes, children: children?.map(part) }
+    }
+    return data.scenes[data.scene].nodes.map(part)
+  }
+  for (const [name, groups] of [
+    ['cast', [['Tinglan', 'Afei'], ['TinglanTravel']]],
+    ['guardians', [['Xiyu'], ['Xuanlan']]],
+  ]) {
+    const raw = fs.readFileSync('assets/' + name + '.glb')
+    const all = resolveParts(raw)
+    for (const group of groups) {
+      const packed = sliceModel(raw, group)
+      assert(packed.length < raw.length)
+      const restored = Buffer.from(unpackModel(packModel(packed).buffer))
+      assert.deepEqual(
+        resolveParts(restored),
+        group.map((title) => all.find((x) => x.node.name === title)),
+      )
+    }
+    assert.throws(() => sliceModel(raw, ['missing']))
+  }
+})

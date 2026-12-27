@@ -18,9 +18,10 @@ try {
   await p.addInitScript(() => {
     // Exercise the offline gzip fallback as well as the native path in smoke.
     Object.defineProperty(window, 'DecompressionStream', { value: undefined })
+    Object.defineProperty(window, 'OffscreenCanvas', { value: undefined })
     localStorage.setItem('yijing_options', JSON.stringify({ mute: true }))
   })
-  await p.goto(pathToFileURL(process.cwd() + '/dist/test.html').href)
+  await p.goto(pathToFileURL(process.cwd() + '/dist/test.html').href + '#intro')
   await p.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
   const samples = await p.evaluate(() => {
     freeze(true)

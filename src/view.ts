@@ -13,9 +13,11 @@ export class CameraRig {
   mode = 'home'
   width = 1
   height = 1
-  resize(w: number, h: number) {
+  edge = 0
+  resize(w: number, h: number, edge = 0) {
     this.width = w
     this.height = h
+    this.edge = edge
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
   }
@@ -38,8 +40,18 @@ export class CameraRig {
   }
   preset(mode: string, focus = new V(), time = 0.78) {
     this.mode = mode
-    if (mode === 'top') this.go(0, 89.9, 25.3 * Math.max(1, 1.04 / this.camera.aspect), new V(), time)
-    else if (mode === 'close') this.go(-0.22, 21, 7.5 * this.factor, focus.clone().setY(0.59), time)
+    if (mode === 'top') {
+      // A landscape phone places the turn indicator beside the grid. All
+      // other layouts reserve the top and bottom edges for play controls.
+      const { width: w, height: h } = this
+      const sidePanel = (h <= 540 && w / h >= 5 / 3) || (h <= 620 && w >= 742 && w / h >= 1.5)
+      const gutter = w <= 650 ? (w / h < 0.6 ? (w <= 355 ? 161 : 193) : 106) : w < 1100 ? 99 : 84
+      const available = sidePanel
+        ? w - 2 * Math.max(167, this.edge + (w <= 680 ? 150 : 164))
+        : h - gutter * 2
+      const fit = Math.max(1, 1.04 / this.camera.aspect, (0.762 * h) / Math.max(130, available))
+      this.go(0, 89.9, 25.3 * fit, new V(), time)
+    } else if (mode === 'close') this.go(-0.22, 21, 7.5 * this.factor, focus.clone().setY(0.59), time)
     else if (mode === 'keeper') this.go(0.32, 15, 5.69 * this.factor, new V(-10.36, -0.584, 6.64), time)
     else if (mode === 'island') this.go(1.2, 20, 45.7 * this.factor, new V(0, -3.42, 0), time)
     else if (mode === 'pavilion')

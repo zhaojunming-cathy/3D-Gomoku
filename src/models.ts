@@ -3,55 +3,65 @@ import { applyPigment } from './pigment'
 import { unpackModel } from './modelBytes'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
-import botany from '../assets/botany.glb'
-import visitors from '../assets/visitors.glb'
-import guardians from '../assets/guardians.glb'
-import island from '../assets/island.glb'
-import garden from '../assets/garden.glb'
-import equipment from '../assets/equipment.glb'
-import cast from '../assets/cast.glb'
-import ink from '../assets/ink.glb'
-import snow from '../assets/snow.glb'
+import { inflate } from './files'
 
-const sources = { ink, snow, cast, equipment, garden, island, botany, visitors, guardians }
-const models = new Map<string, T.Group>()
+const common = ['ink', 'snow', 'cast', 'equipment', 'garden', 'island', 'botany', 'visitors'] as const
+type ModelId = (typeof common)[number] | 'dragon' | 'phoenix' | 'travel'
+const models = new Map<ModelId, T.Group>()
+const pending = new Map<ModelId, Promise<void>>()
 
 // All exhibits share geometry and materials, including identical items in the garden.
 // Only a fade or a per-character expression needs its own material.
-export async function loadModels() {
-  const loader = new GLTFLoader()
+export async function loadModels(progress: (n: number) => void, full = false) {
+  const ids: ModelId[] = full ? [...common, 'dragon', 'phoenix', 'travel'] : [...common]
+  let done = 0
   await Promise.all(
-    Object.entries(sources).map(async ([id, bytes]) => {
-      const raw =
-        bytes[0] !== 31
-          ? (bytes.slice().buffer as ArrayBuffer)
-          : typeof DecompressionStream === 'undefined'
-            ? (gunzipSync(bytes).buffer as ArrayBuffer)
-            : await new Response(
-                new Blob([bytes.buffer as ArrayBuffer])
-                  .stream()
-                  .pipeThrough(new DecompressionStream('gzip')),
-              ).arrayBuffer()
-      const { scene } = await loader.parseAsync(unpackModel(raw), '')
-      const adjusted = new Set<T.Material>()
-      scene.traverse((o) => {
-        if (!(o instanceof T.Mesh)) return
-        o.castShadow = o.receiveShadow = true
-        applyPigment(o)
-        if (adjusted.has(o.material)) return
-        adjusted.add(o.material)
-        o.material.side = T.FrontSide
-        if (o.material.name === 'Flame') {
-          o.material.emissive.setHex(id === 'guardians' ? 0x3effe7 : 0xffa33f)
-          o.material.emissiveIntensity = 0.37
-        }
-        if (id !== 'ink')
-          o.material.color.multiplyScalar(id === 'snow' ? 0.73 : id === 'guardians' ? 0.78 : 0.81)
-      })
-      models.set(id, scene)
+    ids.map(async (id) => {
+      await loadModel(id)
+      progress(++done / ids.length)
     }),
   )
+}
+
+export function ready(id: ModelId) {
+  return models.has(id)
+}
+
+export function loadModel(id: ModelId) {
+  if (!pending.has(id)) {
+    pending.set(
+      id,
+      decode(id).catch((error) => {
+        pending.delete(id)
+        throw error
+      }),
+    )
+  }
+  return pending.get(id)!
+}
+
+async function decode(id: ModelId) {
+  const loader = new GLTFLoader()
+  const raw = await inflate(id)
+  const { scene } = await loader.parseAsync(unpackModel(raw), '')
+  const adjusted = new Set<T.Material>()
+  scene.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    o.castShadow = o.receiveShadow = true
+    applyPigment(o)
+    if (adjusted.has(o.material)) return
+    adjusted.add(o.material)
+    o.material.side = T.FrontSide
+    if (o.material.name === 'Flame') {
+      o.material.emissive.setHex(id === 'dragon' || id === 'phoenix' ? 0x3effe7 : 0xffa33f)
+      o.material.emissiveIntensity = 0.37
+    }
+    if (id !== 'ink')
+      o.material.color.multiplyScalar(
+        id === 'snow' ? 0.73 : id === 'dragon' || id === 'phoenix' ? 0.78 : 0.81,
+      )
+  })
+  models.set(id, scene)
 }
 
 export function part(object: T.Object3D, name: string) {
@@ -60,7 +70,7 @@ export function part(object: T.Object3D, name: string) {
   return node
 }
 
-export function model(id: keyof typeof sources, name?: string) {
+export function model(id: ModelId, name?: string) {
   const scene = models.get(id)!
   const obj = (name ? part(scene, name) : scene).clone()
   obj.position.set(0, 0, 0)
@@ -69,7 +79,7 @@ export function model(id: keyof typeof sources, name?: string) {
 
 // Static pieces can share one draw per surface finish. Keep the Blender pigments.
 const baked = new Map<string, T.Group>()
-export function fixed(id: keyof typeof sources, name: string) {
+export function fixed(id: ModelId, name: string) {
   const key = id + '/' + name
   if (baked.has(key)) return baked.get(key)!.clone()
   const source = model(id, name)

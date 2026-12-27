@@ -16,7 +16,7 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   fs.mkdirSync('test-output', { recursive: true })
-  await page.goto(pathToFileURL(process.cwd() + '/dist/test.html').href)
+  await page.goto(pathToFileURL(process.cwd() + '/dist/test.html').href + '#intro')
   await page.waitForFunction(() => !!window.game)
   await page.locator('#loading').waitFor({ state: 'hidden' })
   await page.evaluate(() => {

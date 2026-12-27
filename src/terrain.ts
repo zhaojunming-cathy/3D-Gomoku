@@ -77,7 +77,7 @@ function karst(parent: T.Object3D, rad: number, seed: number, trees: boolean) {
     }
   }
 }
-export function ridges(scene: T.Scene) {
+export function ridges(scene: T.Object3D) {
   const r = rng(529),
     horizons = group(scene),
     allWater = group(scene)

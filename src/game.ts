@@ -7,6 +7,7 @@ import {
   type Side,
   type Line,
   lines,
+  other,
   id,
   readBoard,
   threat,
@@ -15,22 +16,23 @@ import {
   xOf,
   zOf,
 } from './rules.ts'
-import { candidates } from './ai.ts'
+import { candidates, rank } from './ai.ts'
+import { clue, keepers, rating, response, sideName, study, type Round, type Study } from './journey.ts'
+import { finishes, forcingLine } from './tactics.ts'
 import { Spirits, type Stone, accent } from './spirits'
 import { Tinglan } from './tinglan'
 import { Fox } from './fox'
 import { Magic } from './effects'
 import { CameraRig } from './view'
 import { Sound } from './audio'
-export type Mode = 'game' | 'intro' | 'rival' | 'pair'
-type Saved = { mode: Mode; moves: number[]; online: boolean }
+export type Mode = Round['mode'] | 'intro' | 'rival'
 export const asPoint = (i: number) => (i >= 0 ? new V(xOf(i), 0, zOf(i)) : new V())
 export class Match {
   hero: Tinglan
   fox: Fox
   fx: Magic
   team: Spirits
-  audio = new Sound()
+  audio: Sound
   rig: CameraRig
   t = 0
   hover = -1
@@ -39,7 +41,7 @@ export class Match {
   board = readBoard([])
   moves: number[] = []
   mode: Mode = 'game'
-  phase: 'ready' | 'flying' | 'thinking' | 'win' | 'draw' = 'ready'
+  phase: 'ready' | 'flying' | 'thinking' | 'win' | 'draw' | 'limit' | 'held' = 'ready'
   flying?: Stone
   win?: Line
   ended = -1
@@ -49,7 +51,45 @@ export class Match {
   cueEnd = -1
   thinkUntil = 0
   intent = -1
-  saved?: Saved
+  human: Side = 1
+  puzzle?: Study
+  usedHint = false
+  rewound = false
+  marked = -1
+  settled = false
+  held = false
+  get keeper() {
+    return keepers[this.difficulty]
+  }
+  get used() {
+    return Math.ceil((this.moves.length - this.base) / 2)
+  }
+  get remaining() {
+    return this.puzzle ? this.puzzle.limit - this.used : 0
+  }
+  get solved() {
+    return this.held || this.winner === this.human
+  }
+  get score() {
+    return this.solved ? rating(this.usedHint, this.rewound) : 0
+  }
+  get canUndo() {
+    return (
+      this.moves.length > this.base &&
+      !(this.mode === 'game' && this.human === 2 && this.moves.length === 1)
+    )
+  }
+  snapshot(): Round {
+    return {
+      mode: this.mode === 'pair' ? 'pair' : this.puzzle ? 'puzzle' : 'game',
+      fox: this.difficulty,
+      side: this.human,
+      key: this.puzzle?.key,
+      played: this.moves.slice(this.base),
+      hinted: this.usedHint,
+      rewound: this.rewound,
+    }
+  }
   speech = ''
   speechUntil = 0
   message = ''
@@ -73,12 +113,12 @@ export class Match {
   }
   aiWords = ''
   requestId = 0
-  worker?: Worker
+  private stopSearch?: () => void
   abort?: AbortController
   lastTouch = -10
-  difficultyNames = ['初识', '切磋', '高手']
   change = () => {}
-  constructor(scene: T.Scene, rig: CameraRig) {
+  constructor(scene: T.Scene, rig: CameraRig, audio = new Sound()) {
+    this.audio = audio
     this.fox = new Fox(scene)
     this.hero = new Tinglan(scene)
     this.fx = new Magic(scene)
@@ -90,6 +130,7 @@ export class Match {
     return this.mode === 'intro' || this.mode === 'rival'
   }
   get base() {
+    if (this.puzzle) return this.puzzle.start.length
     return this.mode === 'intro' ? demo.length : this.mode === 'rival' ? rivalDemo.length : 0
   }
   get next() {
@@ -99,14 +140,35 @@ export class Match {
     return this.moves.at(-1) ?? -1
   }
   get hint() {
-    if (this.phase !== 'ready' || this.mode !== 'intro') return -1
+    if (this.phase !== 'ready') return -1
+    if (this.marked >= 0) return this.marked
+    if (this.puzzle?.key === 0) return this.suggestion()
+    if (this.mode !== 'intro') return -1
     if (this.moves.length === demo.length) return id(2, 0)
     if (this.moves.length !== demo.length + 2) return -1
     const i = through(this.board, this.moves.at(-2)!).find((l) => l.ids.length === 4 && l.open.length)
     return i?.open[0] ?? -1
   }
+  suggestion() {
+    if (this.phase !== 'ready') return -1
+    if (this.puzzle) return clue(this.puzzle, this.moves, this.board)
+    return forcingLine(this.board, this.next, 4, 280)[0] ?? rank(this.board, this.next)[0]?.i ?? -1
+  }
+  reveal() {
+    const i = this.suggestion()
+    if (i >= 0) {
+      this.marked = i
+      if (this.puzzle?.key !== 0) this.usedHint = true
+      this.audio.pluck(659.25, 0, 0.08)
+      if (this.puzzle?.defend) this.say('封住这个缺口，我就连不成五子了。', 2.61)
+      else this.change()
+    }
+    return i
+  }
   get endedGame() {
-    return this.phase === 'win' || this.phase === 'draw'
+    return (
+      this.phase === 'win' || this.phase === 'draw' || this.phase === 'limit' || this.phase === 'held'
+    )
   }
   get playingMovie() {
     return this.phase === 'win' && this.endT < 5.9
@@ -119,14 +181,50 @@ export class Match {
     this.speechUntil = this.t + seconds
     this.change()
   }
-  begin(mode: Mode, game?: number[]) {
-    if (!this.demo && (mode === 'intro' || mode === 'rival') && this.moves.length && !this.endedGame) {
-      const copy = this.moves.slice()
-      if (this.mode === 'game' && copy.length % 2) copy.pop()
-      this.saved = { mode: this.mode, moves: copy, online: this.online }
-    } else if (mode === 'game' || mode === 'pair') this.saved = undefined
+  start(round: Round) {
+    this.mode = round.mode
+    this.puzzle = round.mode === 'puzzle' ? study(round.key!) : undefined
+    this.human = this.puzzle?.side ?? round.side
+    this.difficulty = this.puzzle?.fox ?? round.fox
+    this.online = !!round.online && round.mode === 'game' && this.human === 1
+    this.usedHint = !!round.hinted
+    this.rewound = !!round.rewound
+    if (this.cinema && this.puzzle?.limit === 1 && !this.puzzle.defend) this.fx.prepare(this.human)
+    this.fox.dress(this.difficulty)
+    this.hero.hold(this.mode === 'pair' ? 1 : this.human)
+    this.reset([...(this.puzzle?.start ?? []), ...(round.played ?? [])])
+    this.rig.preset('home', new V(), this.reduced ? 0 : 0.54)
+    if (!round.played?.length && round.mode !== 'pair') this.audio.greeting(this.difficulty)
+    this.say(
+      round.played?.length
+        ? '接着上一手吧。'
+        : round.mode === 'pair'
+          ? '黑方先行，我来观棋。'
+          : this.puzzle?.key === 0
+            ? '瞧，金色花印亮了！'
+            : this.puzzle?.defend
+              ? '我来进攻，你来守。'
+              : this.puzzle
+                ? '你执' + sideName(this.human) + '，请落子。'
+                : this.human === 2
+                  ? '我执黑，先行一步。'
+                  : this.keeper.greeting,
+      3.35,
+    )
+    if (this.mode !== 'pair' && this.next !== this.human) void this.think()
+  }
+  // Scripted positions are kept for the two short films and the model gallery.
+  begin(mode: Exclude<Mode, 'puzzle'>, game?: number[]) {
     this.mode = mode
-    if (mode !== 'game') this.online = false
+    this.puzzle = undefined
+    this.usedHint = this.rewound = false
+    this.human = 1
+    if (mode !== 'game') {
+      this.online = false
+      this.difficulty = 0
+    }
+    this.fox.dress(0)
+    this.hero.hold(1)
     this.reset(game ?? (mode === 'intro' ? demo : mode === 'rival' ? rivalDemo : []))
     this.rig.preset('home', new V(), this.reduced ? 0 : 0.72)
     this.say(
@@ -134,31 +232,28 @@ export class Match {
         ? '敢再靠近一步吗？'
         : mode === 'rival'
           ? '我有两条路，你能守住吗？'
-          : mode === 'pair'
-            ? '这次我来观棋。黑方请先。'
-            : '我叫阿绯。你执黑，先请。',
-      4.2,
+          : '黑方先手。',
+      3,
     )
   }
-  back() {
-    const save = this.saved
-    if (save) {
-      this.online = save.online
-      this.begin(save.mode, save.moves)
-    }
-  }
-  reset(moves: number[]) {
-    if (this.frozen) this.toggleFreeze()
+  cancelReply() {
     this.requestId++
-    this.worker?.terminate()
-    this.worker = undefined
+    this.stopSearch?.()
     this.abort?.abort()
     this.abort = undefined
     this.remote = false
+  }
+  reset(moves: number[]) {
+    if (this.frozen) this.toggleFreeze()
+    this.cancelReply()
     this.networkInfo = ''
     this.aiWords = ''
     this.audio.cancel()
     this.phase = 'ready'
+    this.marked = -1
+    this.settled = this.held = false
+    this.lastTapped = -1
+    this.lastTouch = -10
     this.win = undefined
     this.ended = -1
     this.endT = -1
@@ -184,8 +279,9 @@ export class Match {
     this.change()
   }
   undo() {
-    if (this.moves.length <= this.base) return
-    const n = this.mode === 'pair' ? 1 : this.moves.length % 2 ? 1 : 2
+    if (!this.canUndo) return
+    const n = this.mode === 'pair' ? 1 : this.next !== this.human ? 1 : 2
+    this.rewound = true
     const wasEnd = this.endedGame
     this.reset(this.moves.slice(0, Math.max(this.base, this.moves.length - n)))
     if (wasEnd) this.rig.preset('home')
@@ -233,6 +329,13 @@ export class Match {
   launch(i: number) {
     if (this.board[i] || i < 0 || i >= 225) return
     const s = this.next
+    if (
+      this.cinema &&
+      ((this.puzzle && !this.puzzle.defend && s === this.human) ||
+        (this.moves.length >= 4 && through(this.board, i, s).some((l) => l.ids.length >= 3)))
+    )
+      this.fx.prepare(s)
+    this.marked = -1
     this.moves.push(i)
     this.phase = 'flying'
     this.hover = -1
@@ -240,10 +343,11 @@ export class Match {
     this.flying = this.team.add(i, s, true)
     this.cue = i
     this.cueEnd = this.t + 1.73
-    if (s === 2) this.fox.action = this.t
+    const player = this.mode === 'pair' ? s === 1 : s === this.human
+    if (!player) this.fox.action = this.t
     else this.hero.action = this.t
-    const origin = s === 1 ? this.hero.held : this.fox.arms[0]
-    this.flying.origin = origin.localToWorld(s === 1 ? new V() : new V(0, -1.61, 0.34))
+    const origin = player ? this.hero.held : this.fox.arms[0]
+    this.flying.origin = origin.localToWorld(player ? new V() : new V(0, -1.61, 0.34))
     this.change()
   }
   arrive(stone: Stone) {
@@ -307,7 +411,33 @@ export class Match {
       this.say('平分秋色。')
       return
     }
-    if (side === 1) {
+    if (this.puzzle && side === this.human && this.remaining <= 0) {
+      if (this.puzzle.defend && !finishes(this.board, other(side)).length) {
+        this.phase = 'held'
+        this.held = true
+        this.audio.pluck(440)
+        this.audio.pluck(659.25, 0.14)
+        this.audio.pluck(880, 0.32)
+        this.fx.burst(asPoint(i), '#ffe28c', 105, 1.2)
+        this.speech = ''
+        this.change()
+        return
+      }
+      if (!this.puzzle.defend) {
+        this.phase = 'limit'
+        this.speech = ''
+        this.audio.tone(360, 0.69, 0.14, 0, 184)
+        this.change()
+        return
+      }
+    }
+    if (this.mode === 'pair') {
+      this.speech = ''
+      this.phase = 'ready'
+      this.change()
+      return
+    }
+    if (side === this.human) {
       if (n >= 3 || busted.some((l) => l.ids.length === 4)) this.fox.worried = this.t
       this.say(
         n === 4
@@ -326,19 +456,23 @@ export class Match {
       this.say(
         this.aiWords ||
           (busted.length
-            ? this.mode === 'intro' && this.hintAfterBlock()
+            ? (this.mode === 'intro' || this.puzzle?.key === 0) && this.hintAfterBlock()
               ? '糟了，另一头还空着！'
               : '这条路，我守住了！'
             : n === 4
-              ? '再走一步，凤凰就要醒了。'
+              ? side === 2
+                ? '再走一步，凤凰就要醒了。'
+                : '我的墨团就差一步啦。'
               : n === 3
-                ? '小玉兔们，靠拢！'
+                ? side === 2
+                  ? '小玉兔们，靠拢！'
+                  : '小墨团们，靠拢！'
                 : ''),
         this.aiWords ? 3.68 : 2.54,
       )
       this.aiWords = ''
     }
-    if (this.mode !== 'pair' && side === 1) this.think()
+    if (side === this.human) void this.think()
     else {
       this.phase = 'ready'
       this.change()
@@ -348,22 +482,32 @@ export class Match {
     return through(this.board, this.moves.at(-2)!).some((l) => l.ids.length === 4 && l.open.length)
   }
   async search() {
-    const fallback = () => candidates(this.board, 1)
+    const fallback = () => candidates(this.board, 2, this.next)
     let url = ''
     try {
       url = URL.createObjectURL(new Blob([WORKER_CODE], { type: 'text/javascript' }))
-      const worker = (this.worker = new Worker(url))
+      const worker = new Worker(url)
       return await new Promise<ReturnType<typeof candidates>>((resolve) => {
-        const finish = (result: ReturnType<typeof candidates>) => {
+        let closed = false
+        const finish = (result?: ReturnType<typeof candidates>) => {
+          if (closed) return
+          closed = true
           clearTimeout(timer)
           worker.terminate()
-          if (this.worker === worker) this.worker = undefined
-          resolve(result.length ? result : fallback())
+          this.stopSearch = undefined
+          resolve(result ?? fallback())
         }
-        const timer = window.setTimeout(() => finish([]), 1800)
-        worker.onmessage = (e) => finish(e.data)
-        worker.onerror = () => finish([])
-        worker.postMessage(this.board)
+        const timer = window.setTimeout(() => finish(), 1800)
+        // Explicit cancellation also clears the timeout and releases the blob
+        // URL. It must never run a fallback search on a replacement board.
+        this.stopSearch = () => finish([])
+        worker.onmessage = (e) => finish(e.data?.length ? e.data : undefined)
+        worker.onerror = () => finish()
+        try {
+          worker.postMessage({ board: this.board, level: this.difficulty, side: this.next })
+        } catch {
+          finish()
+        }
       })
     } catch {
       return fallback()
@@ -375,12 +519,17 @@ export class Match {
     this.phase = 'thinking'
     this.networkInfo = ''
     this.fox.thinking = true
-    this.thinkUntil = this.t + 1.06 + Math.random() * 0.45
+    this.thinkUntil = this.t + (this.puzzle ? 0.36 : this.demo ? 1.06 : 0.48 + Math.random() * 0.31)
     this.intent = -1
     this.change()
     const level = this.demo ? 1 : this.difficulty
     const seq = ++this.requestId
-    const moves = level === 2 ? await this.search() : candidates(this.board, level)
+    if (this.puzzle) {
+      const choice = response(this.puzzle, this.moves, this.board)
+      this.intent = choice ?? candidates(this.board, 2, this.next)[0]?.i ?? -1
+      return
+    }
+    const moves = level >= 3 ? await this.search() : candidates(this.board, level, this.next)
     if (seq !== this.requestId) return
     if (!moves.length) {
       this.phase = 'draw'
@@ -479,20 +628,23 @@ export class Match {
         time,
       )
   }
-  victory(line: Line) {
+  victory(line: Line, replay = false) {
+    const show = this.cinema || replay
+    if (show) this.fx.prepare(line.side)
     this.phase = 'win'
-    this.ended = this.t
-    this.endT = 0
+    this.endT = show ? 0 : 6.12
+    this.ended = this.t - this.endT
     this.win = line
     this.winner = line.side
-    this.directing = this.cinema
+    this.directing = show && (!this.reduced || this.cinema)
     this.fox.thinking = false
     this.speech = ''
-    if (line.side === 1) {
+    if (line.side === this.human) {
       this.fox.worried = this.t
       this.fox.dizzy = this.t + 2.29
     } else this.fox.happy = this.t
-    this.audio.win()
+    if (show) this.audio.win()
+    else this.audio.pluck(880, 0.07, 0.09)
     if (this.directing) this.victoryShot(0, 0.716)
     this.change()
   }
@@ -500,7 +652,7 @@ export class Match {
     if (!this.win) return
     this.fx.dust.clear()
     this.audio.cancel()
-    this.victory(this.win)
+    this.victory(this.win, true)
   }
   toggleFreeze() {
     if (!this.playingMovie) return
@@ -561,11 +713,16 @@ export class Match {
           : this.last,
     )
     if (this.phase === 'win' && this.endT > 1 && this.endT < 5.33)
-      (this.winner === 1 ? this.fx.dragon.head : this.fx.phoenix.root).getWorldPosition(watch)
+      (this.winner === 1 ? this.fx.dragon?.head : this.fx.phoenix?.root)?.getWorldPosition(watch)
     if (this.phase === 'ready' && this.t - this.fox.tapped < 1.47) watch.copy(this.rig.camera.position)
     this.fox.update(t, dt, watch)
     const greet = this.t - this.hero.tapped < 1.26
-    this.hero.update(t, dt, greet ? this.rig.camera.position : watch, this.winner)
+    this.hero.update(
+      t,
+      dt,
+      greet ? this.rig.camera.position : watch,
+      !!this.winner && this.winner !== this.human,
+    )
     const wins = this.win?.ids ?? []
     this.team.update(
       t,

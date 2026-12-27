@@ -1,14 +1,23 @@
-import { build } from 'esbuild'
+import { build, transform } from 'esbuild'
 import fs from 'node:fs'
+import { basename } from 'node:path'
+import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { packModel } from '../src/modelBytes.ts'
+import { sliceModel } from './modelSlices.mjs'
 const test = process.argv.includes('--test')
 const notices = ['three', 'lucide', 'fflate']
   .map((pkg) => fs.readFileSync('node_modules/' + pkg + '/LICENSE', 'utf8'))
   .join('\n')
-const html = fs
-  .readFileSync('src/index.html', 'utf8')
-  .replace('/*CSS*/', () => fs.readFileSync('src/style.css', 'utf8'))
+const template = fs.readFileSync('src/index.html', 'utf8')
+const css = (
+  await transform(
+    ['skin', 'panels', 'board', 'style']
+      .map((name) => fs.readFileSync('src/' + name + '.css', 'utf8'))
+      .join('\n'),
+    { loader: 'css', minify: true },
+  )
+).code
 const worker = await build({
   entryPoints: ['src/worker.ts'],
   write: false,
@@ -16,33 +25,140 @@ const worker = await build({
   platform: 'browser',
   minify: true,
 })
-const result = await build({
-  entryPoints: ['src/main.ts'],
+const timber = await build({
+  entryPoints: ['src/wood-worker.ts'],
   write: false,
-  platform: 'browser',
-  format: 'iife',
-  target: 'es2022',
-  minify: true,
   bundle: true,
-  define: { WORKER_CODE: JSON.stringify(worker.outputFiles[0].text), TEST_MODE: JSON.stringify(test) },
-  plugins: [
-    {
-      name: 'embedded-models',
-      setup(bundler) {
-        bundler.onLoad({ filter: /\.glb$/ }, ({ path }) => ({
-          contents: gzipSync(packModel(fs.readFileSync(path)), { level: test ? 3 : 9 }),
-          loader: 'binary',
-        }))
-      },
-    },
-  ],
-  loader: { '.mp3': 'dataurl' },
-  legalComments: 'inline',
+  platform: 'browser',
+  minify: true,
 })
-const out = html
-  .replace('</body>', () => '<!--' + notices + '--></body>')
-  .replace('/*APP*/', () => result.outputFiles[0].text.replaceAll('</script', '<\\/script'))
-if (/sk-[0-9a-f]{32}/i.test(out)) throw Error('Unexpected private credential in output')
+const resources = new Map()
+const asset = (key, ext, data) => resources.set(key, { ext, data })
+const glb = (name) => fs.readFileSync('assets/' + name + '.glb')
+const model = (key, data) => asset(key, 'yj', gzipSync(packModel(data), { level: test ? 3 : 9 }))
+for (const name of ['ink', 'snow', 'botany', 'equipment', 'island', 'garden', 'visitors'])
+  model(name, glb(name))
+model('cast', sliceModel(glb('cast'), ['Afei', 'Tinglan']))
+model('travel', sliceModel(glb('cast'), ['TinglanTravel']))
+model('dragon', sliceModel(glb('guardians'), ['Xuanlan']))
+model('phoenix', sliceModel(glb('guardians'), ['Xiyu']))
+for (const path of fs
+  .readdirSync('assets/art')
+  .filter((name) => name.endsWith('.webp'))
+  .sort())
+  asset(path.slice(0, -5), 'webp', fs.readFileSync('assets/art/' + path))
+asset('music', 'mp3', fs.readFileSync('assets/garden.mp3'))
+asset('room', 'yj', fs.readFileSync('assets/room.yj'))
+const mime = { yj: 'application/octet-stream', webp: 'image/webp', mp3: 'audio/mpeg' }
+const hash = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 12)
 fs.mkdirSync('dist', { recursive: true })
-fs.writeFileSync(test ? 'dist/test.html' : 'dist/弈境.html', out)
-console.log('Generated', Math.round(Buffer.byteLength(out) / 1024), 'KiB')
+async function edition(web) {
+  const files = {},
+    blobs = [],
+    outputs = new Map()
+  const external = (key, ext, data) => {
+    const url = 'res/' + key + '-' + hash(data) + '.' + ext
+    outputs.set(url, data)
+    return url
+  }
+  const url = (key) => {
+    const { ext, data } = resources.get(key)
+    return web ? external(key, ext, data) : 'data:' + mime[ext] + ';base64,' + data.toString('base64')
+  }
+  for (const key of resources.keys()) {
+    if (['title', 'mobile', 'logo'].includes(key)) continue
+    if (web) files[key] = url(key)
+    else {
+      files[key] = '#resource-' + key
+      blobs.push(
+        '<script type="application/octet-stream" id="resource-' + key + '">' + url(key) + '</script>',
+      )
+    }
+  }
+  const result = await build({
+    entryPoints: { yijing: 'src/entry.ts' },
+    write: false,
+    platform: 'browser',
+    format: web ? 'esm' : 'iife',
+    target: 'es2022',
+    // Escape multiline GLSL strings in the generated bundle. This keeps
+    // shader whitespace intact without leaking it into the HTML diff.
+    supported: { 'template-literal': false },
+    minify: true,
+    bundle: true,
+    outdir: 'res',
+    entryNames: '[name]-[hash]',
+    chunkNames: '[name]-[hash]',
+    splitting: web,
+    define: {
+      TIMBER_CODE: JSON.stringify(timber.outputFiles[0].text),
+      WORKER_CODE: JSON.stringify(worker.outputFiles[0].text),
+      TEST_MODE: JSON.stringify(test),
+      FILES: JSON.stringify(files),
+    },
+    legalComments: 'inline',
+  })
+  const js = result.outputFiles.map((f) => f.text).join('\n')
+  let modules = '',
+    script = ''
+  if (web) {
+    for (const f of result.outputFiles) {
+      const name = basename(f.path)
+      const path = 'res/' + name
+      outputs.set(path, f.contents)
+      const entry = name.startsWith('yijing-')
+      const priority = name.startsWith('main-') ? 'auto' : 'high'
+      modules += '<link rel="modulepreload" fetchpriority="' + priority + '" href="' + path + '">'
+      if (entry) script = '<script type="module" src="' + path + '"></script>'
+    }
+    modules += '<link rel="preload" as="image" fetchpriority="high" href="' + url('logo') + '">'
+    modules +=
+      '<link rel="preload" as="image" fetchpriority="high" media="(aspect-ratio > 1/1)" href="' +
+      url('title') +
+      '">'
+    modules +=
+      '<link rel="preload" as="image" fetchpriority="high" media="(max-aspect-ratio:1/1)" href="' +
+      url('mobile') +
+      '">'
+  } else script = '<script>' + js.replaceAll('</script', '<\\/script') + '</script>'
+  const preloads = web
+    ? modules +
+      ['room', 'cast', 'botany', 'equipment', 'island', 'ink', 'snow', 'visitors', 'garden']
+        .map(
+          (key) =>
+            '<link rel="preload" href="' + files[key] + '" as="fetch" crossorigin fetchpriority="low">',
+        )
+        .join('')
+    : ''
+  const out = template
+    .replace('/*CSS*/', () => css)
+    .replaceAll('TITLE_WEBP', () => url('title'))
+    .replaceAll('MOBILE_WEBP', () => url('mobile'))
+    .replaceAll('LOGO_WEBP', () => url('logo'))
+    .replace(/^[ \t]*<!--PRELOAD-->/m, () => preloads)
+    .replace('<!--APP-->', () => blobs.join('') + script)
+    .replace('</body>', () => '<!--' + notices + '--></body>')
+  if (/sk-[0-9a-f]{32}/i.test(out + js)) throw Error('Unexpected private credential in output')
+  if (web) {
+    fs.mkdirSync('dist/web/res', { recursive: true })
+    for (const [name, data] of outputs) fs.writeFileSync('dist/web/' + name, data)
+    // Only prune obsolete, fingerprinted build outputs.
+    for (const name of fs.readdirSync('dist/web/res'))
+      if (
+        /^[a-z0-9]+-(?:[a-f0-9]{12}|[A-Z0-9]{8})\.(js|webp|mp3|yj)$/.test(name) &&
+        !outputs.has('res/' + name)
+      )
+        fs.unlinkSync('dist/web/res/' + name)
+    fs.writeFileSync('dist/web/.nojekyll', '')
+  }
+  const dest = web ? 'dist/web/index.html' : test ? 'dist/test.html' : 'dist/弈境.html'
+  fs.writeFileSync(dest, out)
+  console.log(
+    dest,
+    Math.round(Buffer.byteLength(out) / 1024),
+    'KiB',
+    web ? outputs.size + ' fingerprinted resources' : '',
+  )
+}
+await edition(false)
+if (!test) await edition(true)

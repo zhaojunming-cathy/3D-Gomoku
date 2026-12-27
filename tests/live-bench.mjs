@@ -26,17 +26,14 @@ try {
   await p.addInitScript(() =>
     localStorage.setItem('yijing_options', JSON.stringify({ mute: true, movie: true })),
   )
-  await p.goto(pathToFileURL(file).href)
-  await p.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
-  assert.equal(await p.evaluate(() => typeof window.game), 'undefined')
   // The top-down camera sees a 15x15 board at 40 degrees vertical FOV.
   const click = (column) =>
     p.mouse.click(width / 2 + (column * height) / (2 * 25.3 * Math.tan(Math.PI / 9)), height / 2)
   for (const mode of ['intro', 'rival']) {
-    if (mode === 'rival') {
-      await p.locator('#demo').click()
-      await p.locator('[data-mode=rival]').click()
-    }
+    await p.goto(pathToFileURL(file).href + '#' + mode)
+    if (mode === 'rival') await p.reload()
+    await p.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
+    assert.equal(await p.evaluate(() => typeof window.game), 'undefined')
     await p.keyboard.press('2')
     await p.waitForTimeout(3200)
     await p.evaluate(() => {

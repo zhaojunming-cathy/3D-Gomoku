@@ -18,7 +18,7 @@ try {
   p.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  await p.goto(pathToFileURL(process.cwd() + '/dist/test.html').href)
+  await p.goto(pathToFileURL(process.cwd() + '/dist/test.html').href + '#intro')
   await p.locator('#loading').waitFor({ state: 'hidden', timeout: 40000 })
   await p.evaluate(() => {
     freeze(true)

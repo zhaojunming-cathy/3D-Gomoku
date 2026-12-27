@@ -36,7 +36,7 @@ try {
       }
     })
   const start = Date.now()
-  await page.goto(pathToFileURL(file).href, { waitUntil: 'domcontentloaded' })
+  await page.goto(pathToFileURL(file).href + '#intro', { waitUntil: 'domcontentloaded' })
   await page.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
   const graphics = await page.evaluate(() => {
     const gl = document.querySelector('#stage canvas').getContext('webgl2')
@@ -46,8 +46,9 @@ try {
   console.log(JSON.stringify({ file, width, height, dpr, readyMs: Date.now() - start, graphics }))
   if (process.env.BENCH_QUALITY) {
     await page.locator('#settings').click()
-    await page.locator('#quality').selectOption(process.env.BENCH_QUALITY)
-    await page.locator('#settingsPanel .done').click()
+    await page.locator('#options').click()
+    await page.locator('#eco').setChecked(process.env.BENCH_QUALITY === '0')
+    await page.locator('#cancel').click()
   }
   for (const mode of (process.env.BENCH_MODES || (dense ? '40,100,200' : '1,5,3,2')).split(',')) {
     if (dense)

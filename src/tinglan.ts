@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, contact, group, smooth, V } from './art'
 import { model, part } from './models'
+import { tintable } from './dyes'
 
 const { sin, cos } = Math
 
@@ -8,6 +9,7 @@ export class Tinglan {
   root: T.Group
   head: T.Object3D
   held: T.Object3D
+  hold: (side: number) => void
   coat: T.Object3D
   hand: T.Object3D
   hair: T.Object3D[]
@@ -26,6 +28,8 @@ export class Tinglan {
     this.root.add(sculpt)
     this.head = part(sculpt, 'TinglanHead')
     this.held = part(sculpt, 'HeldInk')
+    const paint = tintable(this.held as T.Mesh)
+    this.hold = (side) => paint(side === 1 ? undefined : (c) => c.setHex(0xffefd7))
     this.coat = part(sculpt, 'Coat')
     this.hand = part(sculpt, 'PlayingArm')
     this.hair = ['L', 'R'].map((s) => part(sculpt, 'HairLock' + s))
@@ -34,7 +38,7 @@ export class Tinglan {
     this.eyes = ['L', 'R'].map((s) => part(sculpt, 'TinglanEye' + s))
     this.hand.attach(this.held)
   }
-  update(t: number, dt: number, target: T.Vector3, winner: number) {
+  update(t: number, dt: number, target: T.Vector3, lost: boolean) {
     const u = t - this.action
     const cast = smooth(u * 6) * (1 - smooth((u - 0.24) * 1.84))
     const nod = smooth((t - this.tapped) * 5) * (1 - smooth((t - this.tapped - 0.44) * 1.7))
@@ -52,7 +56,7 @@ export class Tinglan {
     this.head.rotation.set(
       0.67 * this.look.y + 0.032 * breath + 0.115 * nod - 0.136 * cast,
       0.78 * this.look.x - 0.1 * cast,
-      -0.093 + 0.026 * sin(t * 1.38) + 0.18 * nod + (winner === 2 ? -0.12 : 0),
+      -0.093 + 0.026 * sin(t * 1.38) + 0.18 * nod + (lost ? -0.12 : 0),
     )
     this.hand.rotation.x = 0.052 * sin(t * 1.97) + cast * 1.03
     this.hand.rotation.z = 0.032 * breath - 0.127 * cast

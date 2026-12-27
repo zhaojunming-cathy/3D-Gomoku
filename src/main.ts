@@ -1,6 +1,7 @@
 import { makeStudio } from './studio'
 import { FrameBudget } from './performance'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { boardTexture } from './board'
+import { roomTexture } from './room'
 import { loadModels } from './models'
 import { occlusion } from './occlusion'
 import * as T from 'three'
@@ -8,19 +9,36 @@ import { sky, garden } from './garden'
 import { CameraRig } from './view'
 import { Match } from './game'
 import { wire } from './interface'
+import type { Hall } from './hall'
+import { lighting, realms } from './realms'
 import { clamp, mix, V } from './art'
 
-async function main() {
+const yieldFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+export async function play(hall: Hall, timber: Promise<ImageBitmap | undefined>) {
   const stage = document.querySelector('#stage')!
-  const loading = document.querySelector<HTMLElement>('#loading')!
-  const step = loading.querySelector('span')!
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const header = document.querySelector('header')!
+  hall.progress(6, '唤醒棋灵')
+  const assets = Promise.all([
+    loadModels((n) => hall.progress(10 + Math.round(n * 54), '棋灵入庭'), TEST_MODE),
+    roomTexture(),
+  ])
+  // Observe download failures immediately, even during renderer setup.
+  void assets.catch(() => {})
+  await yieldFrame()
   const renderer = new T.WebGLRenderer({
     antialias: true,
     alpha: false,
     powerPreference: 'high-performance',
   })
+  // Shader log queries synchronize with the GPU. Validate all programs
+  // in the test build and avoid round-trips on a player's first frame.
+  renderer.debug.checkShaderErrors = TEST_MODE
   stage.appendChild(renderer.domElement)
+  const budget = new FrameBudget()
+  let quality = hall.options.eco ? 0 : 1
+  budget.resize(quality, innerWidth, innerHeight, devicePixelRatio)
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, budget.ratio)
+  renderer.domElement.style.width = renderer.domElement.style.height = '100%'
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.019
   renderer.shadowMap.enabled = true
@@ -28,14 +46,13 @@ async function main() {
   const rig = new CameraRig()
   const scene = new T.Scene()
   const fog = (scene.fog = new T.Fog(0xb2dce3, 31, 78))
-  const day = new T.Color(0xa3d4df),
-    night = new T.Color(0x345274)
+  const night = new T.Color(0x345274)
   const light = new T.DirectionalLight(0xffebce, 1.89)
   light.position.set(-10, 20, 9)
   light.castShadow = true
   Object.assign(light.shadow.camera, { left: -17, right: 17, bottom: -17, top: 17, near: 0.2, far: 54 })
   light.shadow.autoUpdate = false
-  light.shadow.mapSize.setScalar(1536)
+  light.shadow.mapSize.setScalar(quality ? 1536 : 1024)
   light.shadow.bias = -0.00026
   light.shadow.normalBias = 0.027
   const hemi = new T.HemisphereLight(0xe4f4ff, 0xffc3a8, 1.43)
@@ -43,33 +60,43 @@ async function main() {
   rim.position.set(3, 7, -14)
   scene.add(light, hemi, rim)
   const skyU = sky(scene)
-  step.textContent = '载入棋灵…'
-  const assets = loadModels()
-  const room = new RoomEnvironment()
-  const reflection = new T.PMREMGenerator(renderer)
-  scene.environment = reflection.fromScene(room, 0.04).texture
+  // Upload the map before the first draw submits hundreds of meshes.
+  const surface = new T.Texture()
+  surface.colorSpace = T.SRGBColorSpace
+  const wood = timber.then((image) => {
+    surface.copy(boardTexture(image))
+    renderer.initTexture(surface)
+    performance.mark('timber-ready')
+  })
+  void wood.catch(() => {})
+  performance.mark('engine-ready')
+  const [, room] = await assets
+  scene.environment = room
   scene.environmentIntensity = 0.56
-  room.dispose()
-  reflection.dispose()
-  await assets
-  step.textContent = '布置棋局…'
-  const world = garden(scene)
-  const game = new Match(scene, rig)
+  hall.progress(69, '铺开山河')
+  performance.mark('models-ready')
+  await yieldFrame()
+  const world = garden(scene, surface)
+  performance.mark('garden-ready')
+  hall.progress(78, '摆好棋盘')
+  await yieldFrame()
+  const game = new Match(scene, rig, hall.audio)
+  performance.mark('actors-ready')
   const { team: spirits, fox, fx } = game
   const heroFade = occlusion(game.hero.root, new V(0, 3.18, 0.21), 2.84)
   const foxFade = occlusion(fox.root, new V(0.42, 3.36, 0.11), 2.73)
-  const budget = new FrameBudget()
-  const counter = document.querySelector<HTMLElement>('#fps')!
   const tint = [new T.Color('#ff9746'), new T.Color('#5cfbff')]
   let shadowTime = -1
-  let quality = 1,
-    redraw = false
+  let redraw = false
   function resize(level = quality) {
     const changed = quality !== level
     quality = level
     budget.resize(quality, innerWidth, innerHeight, devicePixelRatio)
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, budget.ratio)
-    renderer.domElement.style.width = renderer.domElement.style.height = '100%'
+    if (
+      renderer.domElement.width !== Math.floor(innerWidth * budget.ratio) ||
+      renderer.domElement.height !== Math.floor(innerHeight * budget.ratio)
+    )
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, budget.ratio)
     fx.dust.density = game.reduced ? 0.18 : [0.53, 1, 1.15][quality]
     light.shadow.needsUpdate = true
     if (changed) {
@@ -77,21 +104,28 @@ async function main() {
       light.shadow.map?.dispose()
       light.shadow.map = null
     }
-    rig.resize(innerWidth, innerHeight)
+    const hud = getComputedStyle(header)
+    rig.resize(innerWidth, innerHeight, Math.max(parseFloat(hud.left), parseFloat(hud.right)) || 0)
     game.reframe()
     redraw = true
   }
-  const ui = wire(game, renderer, resize)
+  const environment = realms(scene, world, skyU, () => {
+    redraw = light.shadow.needsUpdate = true
+  })
+  resize(hall.options.eco ? 0 : 1)
+  const ui = wire(game, renderer, hall)
   const studio = makeStudio(renderer, scene, game)
   addEventListener('resize', () => resize())
-  game.begin('intro')
+  // Warm the first board without touching the saved game or fetching a celebration.
+  game.reset([])
   rig.preset('home', new V(), 0)
-  // Compile hidden states as well as the initial view. In particular the first
-  // stardust draw and skinned guardian should never block the first real move.
   game.update(0)
-  step.textContent = '准备光影…'
-  await renderer.compileAsync(scene, rig.camera)
-  step.textContent = '棋局就绪'
+  hall.progress(87, '点亮山灯')
+  performance.mark('board-ready')
+  await yieldFrame()
+  await Promise.all([renderer.compileAsync(scene, rig.camera), wood])
+  hall.progress(96, '请君入局')
+  performance.mark('shaders-ready')
   const modal = document.querySelector('dialog')!
   let last = performance.now()
   document.addEventListener('visibilitychange', () => {
@@ -99,7 +133,6 @@ async function main() {
     budget.reset()
   })
   let pause = false,
-    started = false,
     tension = 0
   function frame(dt: number) {
     if (studio(dt)) return
@@ -111,14 +144,20 @@ async function main() {
     if (!game.frozen) tension += (danger - tension) * (1 - Math.exp(-dt * 3.5))
     const charge = Math.max(fx.power, tension)
     const panorama = !game.playingMovie && rig.mode === 'island'
-    world(t, rig.camera, charge, t - game.fx.landing, warning, panorama, fx.clearance)
+    world.draw(t, rig.camera, charge, t - game.fx.landing, warning, panorama, fx.clearance)
+    environment.draw(t, rig.camera)
+    const index = environment.index
+    const colors = lighting[index]
+    light.color.copy(colors.sun)
+    hemi.color.copy(colors.sky)
+    hemi.groundColor.copy(colors.ground)
     skyU.time.value = t
     skyU.magic.value = charge
-    light.intensity = mix(1.89, 0.58, charge)
-    hemi.intensity = mix(1.43, 0.76, charge)
+    light.intensity = mix([1.89, 1.75, 1.77, 1.58, 1.18][index], 0.58, charge)
+    hemi.intensity = mix(index === 4 ? 1.19 : 1.43, 0.76, charge)
     rim.intensity = mix(1.34, 2.17, charge)
-    rim.color.setHex(0xffddb1).lerp(tint[game.winner === 1 ? 1 : 0], charge)
-    fog.color.copy(day).lerp(night, charge)
+    rim.color.copy(colors.rim).lerp(tint[game.winner === 1 ? 1 : 0], charge)
+    fog.color.copy(colors.fog).lerp(night, charge)
     fog.near = rig.now.distance + 4 - fx.power * 0.9
     fog.far = rig.now.distance + mix(51, 12.35, fx.power)
     const portrait = (actor: T.Object3D) => {
@@ -156,31 +195,24 @@ async function main() {
       if (!studio(0)) renderer.render(scene, rig.camera)
     }
     redraw = false
-    if (!pause && !document.hidden && !modal.open) {
-      if (budget.tick(elapsed)) {
-        if (renderer.getPixelRatio() !== budget.ratio) renderer.setPixelRatio(budget.ratio)
-        if (!counter.hidden) {
-          const resolution = renderer.domElement.width + '×' + renderer.domElement.height
-          counter.textContent =
-            Math.round(budget.fps) + ' FPS' + (innerWidth >= 456 ? ' · ' + resolution : '')
-          counter.title = '渲染尺寸 ' + resolution
-        }
-      }
+    if (!pause && !document.hidden && !modal.open && !hall.atTitle) {
+      if (budget.tick(elapsed) && renderer.getPixelRatio() !== budget.ratio)
+        renderer.setPixelRatio(budget.ratio)
       frame(dt)
-      if (!started) {
-        loading.style.opacity = '0'
-        loading.style.pointerEvents = 'none'
-        started = true
-        window.setTimeout(() => (loading.hidden = true), 500)
-      }
     } else budget.reset()
     requestAnimationFrame(draw)
   }
+  hall.ready(game, resize, (index) => void environment.select(index))
+  if (location.hash === '#gallery') document.getElementById('visit')!.click()
+  frame(0)
+  performance.mark('play-ready')
   requestAnimationFrame(draw)
   if (TEST_MODE)
     Object.assign(window, {
       rig,
       game,
+      hall,
+      environment,
       renderer,
       scene,
       spirits,
@@ -196,8 +228,3 @@ async function main() {
       },
     })
 }
-main().catch((e) => {
-  console.error(e)
-  document.querySelector('#loading span')!.textContent =
-    '无法启动。请使用支持 WebGL 2 的浏览器。' + e.message
-})

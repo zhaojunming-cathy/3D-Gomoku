@@ -7,7 +7,7 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 740 } })
-  await page.goto(pathToFileURL(process.cwd() + '/dist/test.html').href)
+  await page.goto(pathToFileURL(process.cwd() + '/dist/test.html').href + '#intro')
   await page.waitForFunction(() => window.game != null)
   console.log(
     await page.evaluate(() => {

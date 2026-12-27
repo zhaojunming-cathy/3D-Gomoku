@@ -1,12 +1,21 @@
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
+import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { play, validTurn } from './opponent.mjs'
 const env = fileURLToPath(new URL('.env.local', import.meta.url))
 if (existsSync(env)) process.loadEnvFile(env)
 const key = process.env.DEEPSEEK_API_KEY
-const gameFile = new URL('../dist/弈境.html', import.meta.url)
+const webRoot = new URL('../dist/web/', import.meta.url)
+const gameFile = new URL('index.html', webRoot)
+const mime = {
+  js: 'text/javascript; charset=utf-8',
+  webp: 'image/webp',
+  yj: 'application/octet-stream',
+  mp3: 'audio/mpeg',
+}
+const scripts = new Map()
 const port = Number(process.env.YIJING_PORT) || 47319
 let busy = false,
   next = 0
@@ -18,16 +27,41 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:; img-src data:; connect-src 'self'; worker-src blob:; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data:; img-src 'self' data:; connect-src 'self'; worker-src blob:; frame-ancestors 'none'",
   )
   const send = (code, data) => {
     res.writeHead(code, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(data))
   }
   if (req.headers.host !== host) return send(403, {})
-  if (req.method === 'GET' && req.url === '/') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-    res.end(readFileSync(gameFile))
+  const compressed = /\bgzip\b/.test(req.headers['accept-encoding'] || '')
+  if (req.method === 'GET' && ['/', '/index.html'].includes(req.url)) {
+    const html = readFileSync(gameFile)
+    if (compressed) res.setHeader('Content-Encoding', 'gzip')
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Vary: 'Accept-Encoding' })
+    res.end(compressed ? gzipSync(html, { level: 4 }) : html)
+    return
+  }
+  const file = /^\/res\/([a-z0-9]+-(?:[a-f0-9]{12}|[A-Z0-9]{8}))\.(webp|mp3|js|yj)$/.exec(req.url)
+  if (req.method === 'GET' && file) {
+    const path = new URL(req.url.slice(1), webRoot)
+    if (!existsSync(path)) return send(404, {})
+    let data
+    if (file[2] === 'js' && compressed) {
+      res.setHeader('Content-Encoding', 'gzip')
+      if (!scripts.has(file[1])) {
+        if (scripts.size >= 9) scripts.clear()
+        scripts.set(file[1], gzipSync(readFileSync(path), { level: 5 }))
+      }
+      data = scripts.get(file[1])
+    } else data = readFileSync(path)
+    res.writeHead(200, {
+      'Content-Type': mime[file[2]],
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      Vary: 'Accept-Encoding',
+      'Content-Length': data.length,
+    })
+    res.end(data)
     return
   }
   if (req.method === 'GET' && req.url === '/api/status')

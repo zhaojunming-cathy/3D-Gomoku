@@ -1,14 +1,16 @@
-import theme from '../assets/garden.mp3'
+import { file } from './files'
 export class Sound {
   ctx?: AudioContext
-  music = new Audio(theme)
+  music = new Audio()
   bus?: GainNode
   effects?: GainNode
   muted = false
+  sfx = true
   bgm = true
   playing = false
   frozen = false
   constructor() {
+    this.music.preload = 'none'
     this.music.loop = true
     this.music.volume = 0.37
     document.addEventListener('visibilitychange', () => {
@@ -20,6 +22,7 @@ export class Sound {
   }
   unlock() {
     if (this.muted || this.frozen) return
+    if (!window.AudioContext) return
     if (!this.ctx) {
       this.ctx = new AudioContext()
       this.bus = this.ctx.createGain()
@@ -29,7 +32,10 @@ export class Sound {
       this.effects.connect(this.bus)
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume()
-    if (this.bgm && this.music.paused) void this.music.play().catch(() => {})
+    if (this.bgm && this.music.paused) {
+      if (!this.music.hasAttribute('src')) this.music.src = file('music')
+      void this.music.play().catch(() => {})
+    }
     this.playing = true
   }
   update() {
@@ -51,7 +57,7 @@ export class Sound {
     to = freq,
     type: OscillatorType = 'sine',
   ) {
-    if (!this.ctx || this.muted || !this.effects) return
+    if (!this.ctx || this.muted || !this.sfx || !this.effects) return
     const c = this.ctx,
       n = c.currentTime + delay,
       osc = c.createOscillator(),
@@ -88,6 +94,18 @@ export class Sound {
       this.pluck(739.99, 0.34)
       this.tone(98, 1.82, 0.23, 0, 61)
     }
+  }
+  // The same pentatonic palette as the stones, with a short signature for
+  // each rival. A resumed or rewound round doesn't retrigger this phrase.
+  greeting(index: number) {
+    const theme = [
+      [440, 493.88, 659.25],
+      [587.33, 493.88, 440],
+      [369.99, 587.33, 740],
+      [880, 739.99, 587.33],
+      [293.66, 440, 880],
+    ]
+    theme[index].forEach((note, i) => this.pluck(note, 0.08 + i * 0.115, 0.046))
   }
   chatter(white = false) {
     const p = white ? 1.25 : 1

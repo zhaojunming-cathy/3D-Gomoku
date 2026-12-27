@@ -15,7 +15,7 @@ try {
     console.error(e)
     process.exitCode = 1
   })
-  await p.goto(pathToFileURL(resolve(process.argv[2] || 'dist/test.html')).href)
+  await p.goto(pathToFileURL(resolve(process.argv[2] || 'dist/test.html')).href + '#intro')
   await p.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
   await p.waitForTimeout(3200)
   for (const mode of ['intro', 'rival']) {

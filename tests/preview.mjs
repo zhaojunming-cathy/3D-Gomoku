@@ -12,7 +12,7 @@ try {
     if (m.type() === 'error' || m.type() === 'warning') console.log(m.text().slice(0, 380))
   })
   page.on('pageerror', (e) => console.log(e.message))
-  await page.goto(pathToFileURL(process.cwd() + '/dist/test.html').href)
+  await page.goto(pathToFileURL(process.cwd() + '/dist/test.html').href + '#intro')
   await page.waitForFunction(() => window.rig != null, null, { timeout: 45000 })
   await page.locator('#loading').waitFor({ state: 'hidden' })
   fs.mkdirSync('test-output', { recursive: true })

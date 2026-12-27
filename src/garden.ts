@@ -11,7 +11,15 @@ export function sky(scene: T.Scene) {
   const mat = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
-    uniforms: { time: { value: 0 }, magic: { value: 0 } },
+    uniforms: {
+      time: { value: 0 },
+      magic: { value: 0 },
+      landscape: { value: null as T.Texture | null },
+      blend: { value: 0 },
+      framing: { value: new T.Vector4(0.5, 0.5, 0.54, 0.36) },
+      zenith: { value: new T.Color() },
+      nadir: { value: new T.Color() },
+    },
     vertexShader: `
    varying vec3 ray;
    void main(){
@@ -19,7 +27,10 @@ export function sky(scene: T.Scene) {
     gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
    }`,
     fragmentShader: `
-   uniform float time,magic;
+   uniform float time,magic,blend;
+   uniform sampler2D landscape;
+   uniform vec3 zenith,nadir;
+   uniform vec4 framing;
    varying vec3 ray;
    float hash(vec2 p){return fract(sin(dot(p,vec2(145.12,74.9)))*29863.5);}
    float noise(vec2 p){
@@ -36,6 +47,23 @@ export function sky(scene: T.Scene) {
     col=mix(col,vec3(1.,.97,.88),smoothstep(.38,.68,a)*smoothstep(.0,.36,abs(d.y))*.88);
     float s=max(0.,dot(d,normalize(vec3(-.58,.24,-.94))));
     col+=vec3(1.,.66,.25)*(pow(s,22.)*.42+smoothstep(.996,.997,s));
+    if (blend>0.) {
+      // Project the painted far field onto a plane perpendicular to the
+      // camera. This keeps architecture upright at the edges. Limit how far
+      // the distant layer can shift so a landmark never repeats on screen.
+      vec3 eye=mat3(viewMatrix)*d;
+      vec2 plane=eye.xy/max(.01,-eye.z);
+      float yaw=atan(-viewMatrix[0][2],viewMatrix[2][2]);
+      float pitch=asin(clamp(viewMatrix[1][2],-1.,1.));
+      float pan=clamp(framing.x+.19*sin(yaw-.15),framing.w,1.-framing.w);
+      float u=pan+plane.x*framing.z;
+      float v=clamp(framing.y+(.698-pitch)*.25,.29,.637)+plane.y*framing.z*2.25;
+      vec3 vista=texture2D(landscape,vec2(u,clamp(v,.001,.999))).rgb;
+      vista=mix(nadir,vista,smoothstep(.0,.115,v));
+      vista=mix(vista,zenith,smoothstep(.947,1.005,v));
+      vista=mix(vista,mix(zenith,nadir,step(0.,pitch)),smoothstep(1.12,1.54,abs(pitch)));
+      col=mix(col,vista,blend);
+    }
     col=mix(col,col*vec3(.1,.16,.37),magic);
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
@@ -65,9 +93,9 @@ export function makePavilion() {
   const pipes = [0, 1, 2].map((i) => part(chime, 'Pipe' + i))
   return { pavilion, hanging, chime, pipes }
 }
-export function garden(scene: T.Scene) {
+export function garden(scene: T.Scene, wood: T.Texture) {
   const r = rng(136)
-  makeBoard(scene)
+  makeBoard(scene, wood)
   const { trees, update } = grove(scene)
   const animals = visitors(scene)
   const lights: T.Group[] = []
@@ -85,7 +113,9 @@ export function garden(scene: T.Scene) {
     glow(lamp, '#ff9b43', 2.49, 0, 1.68, 0, 0.94)
     contact(scene, x, ground + 0.03, z, 2.3)
   }
-  const landscape = ridges(scene)
+  const range = group(scene)
+  range.name = 'CloudPeaks'
+  const landscape = ridges(range)
   const retreat = group(scene, -5.24, -3.38, -19.43)
   const { pavilion, hanging, chime, pipes } = makePavilion()
   retreat.add(pavilion)
@@ -178,7 +208,16 @@ export function garden(scene: T.Scene) {
     ...trees.map((o) => occlusion(o, new V(0.03, 3.74, 0), 3.076 * o.scale.x)),
     ...lights.map((o) => occlusion(o, new V(0, 1.67, 0), 0.92 * o.scale.x)),
   ]
-  return (
+  let season = 0
+  const change = (index: number) => {
+    season = index
+    range.visible = index === 0
+    cloudMat.opacity = [0.69, 0.21, 0.22, 0.32, 0.135][index]
+    petal.material.color.setHex([0xffa5b4, 0x9ce17b, 0xff6726, 0xe3faff, 0xac7aff][index])
+    petal.material.emissive.setHex([0x6a1e2b, 0x164638, 0xac3612, 0xacccee, 0x7550ac][index])
+    lanternMeshes.visible = halos.visible = index === 0 || index === 2 || index === 4
+  }
+  const draw = (
     t: number,
     camera: T.PerspectiveCamera,
     magic: number,
@@ -188,7 +227,7 @@ export function garden(scene: T.Scene) {
     air?: T.Vector3[],
   ) => {
     const cam = camera.position
-    landscape(t, cam, magic)
+    if (range.visible) landscape(t, cam, magic)
     update(t, magic)
     animals(t, cam, magic, since, warning)
     hanging.forEach((l, i) => (l.rotation.z = 0.088 * sin(t * 1.63 + i)))
@@ -198,7 +237,7 @@ export function garden(scene: T.Scene) {
     for (const check of occ) check(cam, air, panorama)
     for (let i = 0; i < seeds.length; i++) {
       const [x, y, z, sc] = seeds[i],
-        wind = t * (0.55 + sc * 0.59)
+        wind = t * (0.55 + sc * 0.59) * (season === 3 ? 1.44 : 1)
       tmp.position.set(
         ((x + wind * 0.89 + 16) % 32) - 16 + cos(wind + sc) * 0.63,
         16 - ((y + wind) % 20),
@@ -209,7 +248,8 @@ export function garden(scene: T.Scene) {
         (Math.abs(tmp.position.x) < 8 && Math.abs(tmp.position.z) < 8 ? 0.39 : 1) *
         (0.039 + 0.066 * sc) *
         Math.min(1, tmp.position.distanceTo(cam) / 9)
-      tmp.scale.set(w, w * 0.17, w * 1.5)
+      if (season === 3) tmp.scale.setScalar(w * 0.6)
+      else tmp.scale.set(w, w * 0.17, w * (season === 1 ? 2.75 : 1.5))
       tmp.updateMatrix()
       petal.setMatrixAt(i, tmp.matrix)
     }
@@ -233,4 +273,5 @@ export function garden(scene: T.Scene) {
     })
     halos.instanceMatrix.needsUpdate = true
   }
+  return { draw, change, trees }
 }

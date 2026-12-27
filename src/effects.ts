@@ -6,6 +6,7 @@ import { V, PI, TAU, group, lit, orb, glow, curve, hoop, smooth, clamp, ease, me
 import { xOf, zOf, type Line, type Side, threat } from './rules.ts'
 import { accent, type Spirits } from './spirits'
 import { Dragon, Phoenix } from './guardians'
+import { loadModel, ready } from './models'
 const { sin } = Math
 const goldLight = lit('#ffef83')
 const up = new V(0, 1, 0)
@@ -26,8 +27,28 @@ export class Magic {
   stage: T.Group
   clearance?: T.Vector3[]
   air = Array.from({ length: 15 }, () => new V())
-  dragon: Dragon
-  phoenix: Phoenix
+  dragon?: Dragon
+  phoenix?: Phoenix
+  prepare(side: Side) {
+    const name = side === 1 ? 'dragon' : 'phoenix'
+    if (this[name]) return
+    const bind = () => {
+      if (side === 1 && !this.dragon) {
+        this.dragon = new Dragon(this.stage)
+        this.dragon.update(-1)
+      } else if (side === 2 && !this.phoenix) {
+        this.phoenix = new Phoenix(this.stage)
+        this.phoenix.update(-1)
+      }
+    }
+    // The celebration still runs with the five spirits, aura and fireworks
+    // when the optional model is delayed. Replay can retry a failed request.
+    if (ready(name)) bind()
+    else
+      void loadModel(name)
+        .then(bind)
+        .catch(() => {})
+  }
   blast: T.Group
   sigil: T.Group
   barrier: T.Group
@@ -61,8 +82,8 @@ export class Magic {
     this.root = group(scene)
     this.stage = group(this.root)
     this.aura = new Aura(this.stage)
-    this.dragon = new Dragon(this.stage)
-    this.phoenix = new Phoenix(this.stage)
+    if (ready('dragon')) this.prepare(1)
+    if (ready('phoenix')) this.prepare(2)
     this.focus = marker(this.root, 'aim', 1.135)
     this.cue = marker(this.root, 'guide', 1.175)
     this.gem = guideGem(this.cue)
@@ -272,8 +293,8 @@ export class Magic {
     this.stage.position.copy(center)
     if (win.length > 1)
       this.stage.rotation.y = Math.atan2(zOf(win[0]) - zOf(win[1]), xOf(win[1]) - xOf(win[0]))
-    this.dragon.update(side === 1 ? et : -1)
-    this.phoenix.update(side === 2 ? et : -1)
+    this.dragon?.update(side === 1 ? et : -1)
+    this.phoenix?.update(side === 2 ? et : -1)
     this.aura.update(
       side,
       et,
@@ -311,8 +332,9 @@ export class Magic {
     this.flare.material.color.copy(highlight)
     this.flare.material.opacity = this.power * (0.19 + Math.exp(-(strike ** 2 * 36)) * 0.73)
     this.flare.scale.setScalar(2 + this.power * 4.79)
-    if (active && strike > -0.6 && strike < 0.36) {
-      const origin = (side === 1 ? this.dragon.source : this.phoenix.source).getWorldPosition(new V())
+    const guardian = side === 1 ? this.dragon : this.phoenix
+    if (active && guardian && strike > -0.6 && strike < 0.36) {
+      const origin = guardian.source.getWorldPosition(new V())
       const impact = center.clone().setY(0.32)
       const span = impact.clone().sub(origin)
       const q = smooth((strike + 0.6) * 3.7) * (1 - smooth(strike * 2.8))
@@ -337,8 +359,8 @@ export class Magic {
     }
 
     if (this.power > 0.1) {
-      const g = side === 1 ? this.dragon.head : this.phoenix.root
-      if (g.visible && g.parent?.visible)
+      const g = side === 1 ? this.dragon?.head : this.phoenix?.root
+      if (g?.visible && g.parent?.visible)
         this.dust.burst(g.getWorldPosition(dummy.position), accent[side], dt * 54, 0.44, t, true)
     }
     this.dust.update(t)

@@ -58,7 +58,7 @@ export class Dragon {
   bones: T.Bone[]
   source: T.Object3D
   constructor(stage: T.Object3D) {
-    this.root = model('guardians', 'Xuanlan')
+    this.root = model('dragon', 'Xuanlan')
     this.bones = bind(this.root)
     stage.add(this.root)
     this.root.traverse((o) => {
@@ -128,7 +128,7 @@ export class Phoenix {
   head: T.Object3D
   source: T.Object3D
   constructor(stage: T.Object3D) {
-    this.root = model('guardians', 'Xiyu')
+    this.root = model('phoenix', 'Xiyu')
     stage.add(this.root)
     this.root.traverse((o) => {
       o.castShadow = false

@@ -9,9 +9,7 @@ export const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(n, a))
 export const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const ease = (t: number) => 1 - (1 - clamp(t)) ** 3
-export function rng(seed = 2718) {
-  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-}
+export { rng } from './random'
 export function group(o: T.Object3D, x = 0, y = 0, z = 0) {
   const g = new T.Group()
   g.position.set(x, y, z)
@@ -134,7 +132,7 @@ export function texture(w: number, h: number, draw: (c: CanvasRenderingContext2D
   const cn = document.createElement('canvas')
   cn.width = w
   cn.height = h
-  draw(cn.getContext('2d')!)
+  draw(cn.getContext('2d', { willReadFrequently: w >= 1024 })!)
   const t = new T.CanvasTexture(cn)
   if (srgb) t.colorSpace = T.SRGBColorSpace
   t.anisotropy = 4

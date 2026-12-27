@@ -23,7 +23,7 @@ async function capture(file) {
     let x = 56743
     Math.random = () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296
   })
-  await p.goto(pathToFileURL(resolve(file)).href)
+  await p.goto(pathToFileURL(resolve(file)).href + '#intro')
   await p.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
   const pics = await p.evaluate(() => {
     freeze(true)

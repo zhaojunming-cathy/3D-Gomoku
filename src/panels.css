@@ -1,0 +1,1412 @@
+/* Book of positions and match setup */
+dialog {
+  --margin: max(15px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --gap: clamp(16px, 2.3vh, 30px);
+  color: var(--ink);
+  border: 3px solid #eecc80;
+  max-width: min(94vw, calc(100vw - 2 * var(--margin)));
+  max-height: calc(100dvh - max(34px, env(safe-area-inset-bottom) + env(safe-area-inset-top) + 20px));
+  width: 470px;
+  margin: auto;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at top, #fffbec 10%, #fff1d1 60%, #f3d698);
+  box-shadow:
+    0 0 0 1px #633317,
+    0 0 0 5px #184841,
+    0 0 0 6px #f4ce7f,
+    0 18px 100px #0c1e1dd9,
+    inset 0 0 0 3px #d6ac62,
+    inset 0 0 0 6px #ffedbc,
+    inset 0 0 0 7px #d4b079;
+  padding: 30px 36px;
+  text-align: center;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: radial-gradient(ellipse at 48% 45%, #0c2523a6, #072425d6);
+  backdrop-filter: blur(5px);
+}
+dialog[open] {
+  animation: emerge 0.23s ease-out;
+}
+dialog section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap);
+  position: relative;
+}
+dialog h2 {
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+}
+dialog h3 {
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+dialog p {
+  color: #825327;
+  line-height: 1.65;
+  font-size: 14px;
+}
+dialog small {
+  color: #835528;
+}
+#menuTitle {
+  padding-left: 0.14em;
+  margin: 6px 0 22px;
+  text-shadow: 0 1px white;
+}
+#menuTitle:after,
+#menuTitle:before {
+  display: inline-block;
+  content: '✦';
+  font-size: 0.53em;
+  margin: 0 13px;
+  vertical-align: middle;
+  color: #c5954a;
+}
+#cancel,
+#previous {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 39px;
+  height: 39px;
+  min-width: 39px;
+  min-height: 39px;
+  z-index: 4;
+}
+#previous {
+  left: 16px;
+  right: auto;
+}
+#cancel svg,
+#previous svg {
+  width: 18px;
+  height: 18px;
+}
+dialog .row {
+  width: 100%;
+}
+dialog .row .plaque,
+#result .plaque {
+  width: 47%;
+  height: 49px;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+}
+#pausedAt {
+  color: #93602d;
+  font: 700 19px var(--serif);
+  margin-top: -9px;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  gap: 3px 18px;
+}
+.actions button {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 10px 0 17%;
+  height: 54px;
+  border-bottom: 1px solid #ba8c5050;
+  font: 700 18px var(--serif);
+}
+.actions button svg,
+.subtle svg {
+  color: #a4672b;
+}
+.toggles,
+label {
+  width: 100%;
+}
+.toggles label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 55px;
+  border-bottom: 1px solid #b788505e;
+  font: 700 19px var(--serif);
+  padding: 0 10px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.toggles input[type='checkbox'] {
+  appearance: none;
+  background: #a18c6f;
+  border: 1px solid #b98a41;
+  width: 53px;
+  height: 26px;
+  margin: 0;
+  border-radius: 22px;
+  box-shadow:
+    inset 0 2px 4px #542b147d,
+    0 0 0 2px #ffe9b0;
+  transition: background 0.2s;
+}
+.toggles input:before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  background: radial-gradient(circle at 35% 26%, #fffef1, #ffeecc 43%, #c68d43);
+  border-radius: 50%;
+  box-shadow: 0 2px 4px #5c2e147d;
+  transition: transform 0.2s;
+}
+.toggles input:checked {
+  background: #167964;
+}
+.toggles input:checked:before {
+  transform: translateX(27px);
+}
+#helpPanel dl {
+  text-align: left;
+}
+#helpPanel dt {
+  color: #96451d;
+  font: 800 18px var(--serif);
+  margin: 15px 0 5px;
+}
+#helpPanel dt:first-child {
+  margin-top: 0;
+}
+#helpPanel dd {
+  font-size: 14px;
+  line-height: 1.68;
+}
+#resetPanel {
+  padding-top: 8px;
+}
+#resetPanel p {
+  margin-bottom: 12px;
+  max-width: 22em;
+}
+#menu[data-panel='duel'],
+#menu[data-panel='scene'] {
+  width: 620px;
+}
+#opponents {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+#opponents button {
+  flex-direction: column;
+  gap: 8px;
+  font: 800 18px/1 var(--serif);
+}
+#opponents .avatar {
+  width: clamp(42px, 13vw, 74px);
+  transition:
+    transform 0.2s,
+    filter 0.2s;
+}
+#opponents button:not([aria-pressed='true']) .avatar {
+  filter: saturate(0.74);
+  transform: scale(0.9);
+}
+#opponents [aria-pressed='true'] .avatar {
+  box-shadow:
+    0 0 0 3px #1e6556,
+    0 0 0 5px #f0bc52,
+    0 4px 12px #73410a6e;
+}
+#opponents [aria-pressed='true'] {
+  color: #a13e1e;
+}
+.duelVista {
+  width: 100%;
+  height: clamp(165px, 24vh, 235px);
+  text-align: left;
+  position: relative;
+  isolation: isolate;
+  border-radius: 6px 25px;
+  border: 2px solid #b07e3e;
+  box-shadow:
+    inset 0 0 0 2px #ffe1a7,
+    0 3px 8px #78370c33;
+  background-color: #256258;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  padding: 0 6%;
+  overflow: hidden;
+  color: #fff6dc;
+}
+.duelVista:before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 4px 21px;
+  background:
+    linear-gradient(96deg, #062b2afc, #0c3734d4 32%, transparent 73%),
+    linear-gradient(0deg, #11202075, transparent 70%);
+  z-index: -1;
+}
+.duelVista h3 {
+  font-size: 42px;
+  line-height: 1.25;
+  margin: 5px 0;
+}
+.duelVista b {
+  font-weight: 550;
+  font-size: 15px;
+}
+.duelVista p,
+.duelVista small {
+  color: #ffe19b;
+  letter-spacing: 0.1em;
+}
+.duelVista p {
+  margin-top: 9px;
+}
+.duelVista .avatar {
+  position: absolute;
+  right: 10%;
+  top: 42%;
+  transform: translateY(-50%);
+  width: min(24%, 15vh);
+  box-shadow:
+    0 0 0 1px #9d642f,
+    0 0 0 4px #edbb65,
+    0 6px 25px #5b310f88;
+}
+#duelScene {
+  position: absolute;
+  bottom: 10px;
+  right: 5%;
+  min-height: 35px;
+  gap: 7px;
+  font-size: 15px;
+}
+#duelScene svg {
+  width: 18px;
+}
+.sides {
+  display: flex;
+  gap: 5%;
+  justify-content: center;
+  width: 100%;
+}
+.sides button,
+.automatic {
+  border: 1px solid #be8d48;
+  border-radius: 8px 20px;
+  color: #623919;
+  background: linear-gradient(#fffbdf, #f9dfac);
+  box-shadow:
+    inset 0 0 0 2px #fff4cf,
+    0 3px 0 #b97d39;
+  width: 45%;
+  padding: 3px 9px;
+  font: 750 18px var(--serif);
+}
+.sides button[aria-pressed='true'],
+.automatic[aria-pressed='true'] {
+  background: var(--enamel);
+  color: #ffefb0;
+  box-shadow:
+    inset 0 0 0 2px #f8d182,
+    0 3px 0 #714122;
+}
+.sides i {
+  width: 41px;
+}
+.replaceNote {
+  font-size: 12px;
+}
+#optionalAI {
+  font-size: 14px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+#optionalAI input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pine);
+}
+#optionalAI span {
+  color: #955322;
+  font-size: 12px;
+}
+.automatic {
+  width: auto;
+  min-height: 44px;
+  padding: 0 26px;
+}
+#landscapes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  width: 100%;
+  gap: 13px;
+}
+#landscapes button {
+  grid-column: span 3;
+  border-radius: 9px 19px;
+  background: center / cover;
+  height: clamp(98px, 16vh, 150px);
+  align-items: flex-end;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 2px #f7d48c,
+    0 0 0 1px #b78942,
+    0 3px 5px #8d581d36;
+}
+#landscapes button:nth-child(n + 3) {
+  grid-column: span 2;
+}
+#landscapes button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #fff0a9,
+    0 0 0 5px #177c61;
+}
+#landscapes button[aria-pressed='true']:before {
+  content: '✓';
+  width: 25px;
+  line-height: 25px;
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  background: #146451;
+  border: 1px solid #ffd984;
+  color: white;
+  border-radius: 50%;
+}
+#landscapes span {
+  color: #fff3d0;
+  background: linear-gradient(transparent, #162c2deb);
+  width: 100%;
+  padding: 25px 0 11px;
+  font: 700 19px var(--serif);
+  text-shadow: 0 1px 3px #4c2819;
+}
+.dailyBoard canvas,
+#mapDiagram {
+  border-radius: 5px;
+  border: 2px solid #fff2b4;
+  box-shadow:
+    0 0 0 3px #8c511f,
+    0 6px 14px #5c240d54;
+  display: block;
+}
+.dailyBoard canvas {
+  width: min(55vw, 32vh, 248px);
+  height: auto;
+}
+#dailyPanel {
+  gap: 15px;
+}
+#dailyPanel h3 {
+  font-size: 21px;
+  margin-top: 7px;
+}
+#dailyPanel p {
+  max-width: 20em;
+  min-height: 3em;
+}
+#calendar {
+  margin-top: -8px;
+  margin-bottom: 5px;
+  letter-spacing: 0.12em;
+}
+#menu[data-panel='map'] {
+  width: min(1150px, 92vw);
+  height: min(760px, 91dvh);
+  padding: 0;
+  color: #fff3c8;
+  background: var(--night);
+  overflow: hidden;
+}
+[data-panel='map'] #menuTitle {
+  display: none;
+}
+#mapPanel {
+  height: 100%;
+  width: 100%;
+  display: block;
+  isolation: isolate;
+  overflow: hidden;
+}
+.mapSky {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  z-index: -1;
+}
+.mapSky:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #061e21ba, transparent 27%, transparent 60%, #0723219c 96%),
+    radial-gradient(ellipse, #1c373108 42%, #12343976);
+  box-shadow:
+    inset 0 0 0 3px #8e6c37,
+    inset 0 0 0 5px #e7c680;
+  border-radius: 15px;
+}
+.mapHeader {
+  position: absolute;
+  top: 3.4%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  text-shadow:
+    0 2px 6px #002622,
+    0 1px 2px #163728;
+}
+.mapHeader h2 {
+  font-size: clamp(27px, 3.85vh, 38px);
+  color: #fff4cb;
+  letter-spacing: 0.16em;
+  padding-left: 0.16em;
+  margin-top: 3px;
+}
+.mapHeader small {
+  font-size: 14px;
+  color: #ffe6a6;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+.mapHeader .round {
+  height: 38px;
+  width: 38px;
+  min-height: 38px;
+  min-width: 38px;
+}
+#chapterSeal {
+  position: absolute;
+  top: 25px;
+  left: 29px;
+  color: #ffe294;
+  background: linear-gradient(100deg, #0b3532ca 65%, #112f2800);
+  padding: 7px 22px 7px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  border-left: 2px solid #eec27a;
+  text-shadow: 0 1px 1px #071c19;
+}
+#menu[data-panel='map']:has(#previous:not([hidden])) #chapterSeal {
+  left: 78px;
+}
+#route {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 15%;
+  bottom: 25%;
+}
+#route > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #2a170b9c);
+}
+#route > svg path {
+  fill: none;
+  stroke: #81501bd9;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+#route > svg path + path {
+  stroke: #ffe494;
+  stroke-width: 4;
+  stroke-dasharray: 8 9;
+}
+#route button {
+  position: absolute;
+  translate: -50% -50%;
+  flex-direction: column;
+  gap: 0;
+  width: clamp(54px, min(6vw, 8.8vh), 76px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #733f17;
+  background: radial-gradient(circle at 50% 30%, #fff5ca 15%, #f9d28f 57%, #a16530 78%);
+  box-shadow:
+    var(--ring),
+    0 4px 0 #825023,
+    0 6px 13px #34200fa6;
+  font: 900 clamp(20px, 3.3vh, 30px) / 1.1 var(--song);
+}
+#route button b {
+  margin-top: -12%;
+}
+#route button.won {
+  color: #fff1b9;
+  background: radial-gradient(ellipse at top, #5d9e7a, #075046);
+}
+#route button[aria-pressed='true'] {
+  background: radial-gradient(ellipse at top, #ef8244, #ad391e 72%);
+  color: #fff2b9;
+  text-shadow: 0 1px 2px #652b15;
+  scale: 1.15;
+  box-shadow:
+    var(--ring),
+    0 0 0 5px #fff3be75,
+    0 0 0 7px #ffe790,
+    0 7px 14px #36230bcb;
+}
+#route button[aria-pressed='true']:before {
+  content: '';
+  position: absolute;
+  top: -22%;
+  width: 20%;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  background: #ffda74;
+  border: 1px solid #fff5c5;
+  box-shadow: 1px 1px 0 1px #966828;
+}
+.stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.stars i {
+  width: 25%;
+  aspect-ratio: 1;
+  color: #8c6742;
+  --rim: #70441c;
+}
+.stars svg {
+  display: block;
+  filter: drop-shadow(0 1px 1px #54311f);
+  width: 100%;
+  height: 100%;
+}
+.stars i.lit {
+  color: #ffbd30;
+  --rim: #fff2aa;
+}
+.stars i:nth-child(2) {
+  width: 31%;
+  margin-bottom: 11%;
+}
+#route .stars {
+  position: absolute;
+  width: 94%;
+  bottom: -2%;
+}
+#studyCard {
+  position: absolute;
+  bottom: 5.8%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 580px);
+  height: clamp(90px, 15%, 128px);
+  border-radius: 8px 36px 8px 36px;
+  box-shadow:
+    0 4px 16px #151f1887,
+    inset 0 0 0 3px #fff2c2,
+    inset 0 0 0 4px #c2924a;
+  background: linear-gradient(110deg, #f5d18f, #fff5da 30%, #fff5d8 70%, #f3cb81);
+  border: 3px solid #a77633;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 0 4% 0 3%;
+  color: var(--ink);
+}
+#studyCard:before,
+#studyCard:after {
+  content: '';
+  height: 114%;
+  width: 12px;
+  border-radius: 6px 6px 2px 2px;
+  border: 1px solid #734621;
+  background: linear-gradient(90deg, #b5692d, #ffda8e 30%, #89451b 80%);
+  box-shadow: 0 3px 6px #3b1c0a73;
+  position: absolute;
+  left: -7px;
+}
+#studyCard:after {
+  left: auto;
+  right: -7px;
+}
+#mapDiagram {
+  height: 83%;
+  width: auto;
+  aspect-ratio: 1;
+}
+#studyCard > div {
+  width: 38%;
+}
+#studyCard h3 {
+  font-size: clamp(21px, 3.3vh, 31px);
+  line-height: 1.28;
+}
+#studyCard .plaque {
+  width: 34%;
+  height: 50px;
+}
+#books {
+  display: flex;
+  position: absolute;
+  bottom: 0.5%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#books button {
+  height: 32px;
+  min-height: 0;
+  min-width: 30px;
+  width: 30px;
+}
+#books button:before {
+  content: '';
+  width: 8px;
+  aspect-ratio: 1;
+  background: #403629d1;
+  border: 1px solid #fff1b7;
+  transform: rotate(45deg);
+  box-shadow: 0 1px 4px #222;
+}
+#books button[aria-current='true']:before {
+  background: #ffda75;
+  scale: 1.28;
+}
+
+@media (max-width: 720px), (max-height: 605px) {
+  dialog {
+    --gap: 14px;
+    padding: 22px 20px;
+  }
+  #menuTitle {
+    margin: 6px 0 18px;
+    font-size: 26px;
+  }
+  #menuTitle:before,
+  #menuTitle:after {
+    margin: 0 8px;
+  }
+  #cancel,
+  #previous {
+    top: 15px;
+    right: 13px;
+    min-width: 36px;
+    min-height: 36px;
+    width: 36px;
+    height: 36px;
+  }
+  #previous {
+    left: 13px;
+  }
+  .actions button {
+    padding-left: 8%;
+    gap: 7px;
+    font-size: 17px;
+    height: 49px;
+  }
+  dialog .row,
+  #result .row {
+    gap: 6px;
+  }
+  dialog .row .plaque,
+  #result .plaque {
+    font-size: 17px;
+    letter-spacing: 0.03em;
+    height: 45px;
+    width: 50%;
+  }
+  #opponents button {
+    font-size: 16px;
+  }
+  .duelVista {
+    height: 158px;
+  }
+  .duelVista h3 {
+    font-size: 33px;
+  }
+  .duelVista b,
+  .duelVista p {
+    font-size: 13px;
+  }
+  .duelVista .avatar {
+    right: 9%;
+    top: 37%;
+  }
+  .duelVista:before {
+    background: linear-gradient(92deg, #0c3232f5 0%, #0a322eba 48%, transparent);
+  }
+  #duelScene {
+    font-size: 13px;
+    min-height: 32px;
+    padding: 0 10px;
+    right: 3%;
+  }
+  .sides button {
+    font-size: 16px;
+    width: 48%;
+    gap: 3px;
+  }
+  .sides i {
+    width: 33px;
+  }
+  .sides {
+    gap: 4%;
+  }
+  #landscapes {
+    gap: 9px;
+  }
+  #landscapes span {
+    font-size: 16px;
+  }
+  #menu[data-panel='map'] {
+    width: min(94vw, calc(100vw - 2 * var(--margin)));
+    height: 94dvh;
+  }
+  .mapHeader {
+    gap: 16px;
+    top: 4%;
+    white-space: nowrap;
+  }
+  .mapHeader small {
+    font-size: 12px;
+  }
+  .mapHeader .round {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+  #menu[data-panel='map'] #mapPanel #chapterSeal {
+    top: 14%;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: 4px 14px;
+    font-size: 12px;
+    border: 0;
+    background: #103d3bcf;
+    border-radius: 4px;
+  }
+  #route {
+    top: 22%;
+    bottom: 25%;
+    left: 6%;
+    right: 6%;
+  }
+  #route button {
+    width: clamp(40px, min(12vw, 8.8vh), 55px);
+    font-size: 19px;
+  }
+  #studyCard {
+    padding: 0 16px;
+    background: linear-gradient(110deg, #f5d18f, #fff5da 30%, #fff5d8 70%, #f3cb81);
+  }
+  #mapDiagram {
+    height: auto;
+    width: 21%;
+  }
+  #studyCard .plaque {
+    height: 41px;
+    font-size: 17px;
+  }
+  #studyCard h3 {
+    font-size: 19px;
+    letter-spacing: 0;
+  }
+  #studyCard small,
+  #studyCard p {
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  #studyCard > div {
+    width: 39%;
+  }
+  #books button {
+    height: 28px;
+  }
+}
+@media (max-width: 510px) and (min-height: 581px) {
+  #route {
+    top: 24%;
+    bottom: 27%;
+  }
+  #route > svg path {
+    stroke-width: 12;
+  }
+  #route > svg path + path {
+    stroke-width: 6;
+  }
+  .mapHeader {
+    top: 7.5%;
+    gap: 15px;
+  }
+  #menu[data-panel='map'] #mapPanel #chapterSeal {
+    top: 17%;
+  }
+  #studyCard {
+    height: 16%;
+  }
+}
+@media (max-width: 390px) {
+  dialog {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  #menuTitle {
+    font-size: 23px;
+  }
+  #menuTitle:before,
+  #menuTitle:after {
+    display: none;
+  }
+  dialog .row .plaque,
+  #result .plaque {
+    font-size: 15px;
+    height: 41px;
+    letter-spacing: 0;
+  }
+  #studyCard .plaque {
+    width: 30%;
+    font-size: 15px;
+    height: 38px;
+  }
+  #studyCard h3 {
+    font-size: 17px;
+  }
+  #studyCard p,
+  #studyCard small {
+    font-size: 11px;
+  }
+  .actions button {
+    font-size: 15px;
+  }
+  #duelScene svg {
+    display: none;
+  }
+  .sides button {
+    font-size: 14px;
+  }
+  .sides i {
+    width: 28px;
+  }
+  #landscapes span {
+    font-size: 14px;
+  }
+  .mapHeader {
+    gap: 11px;
+  }
+  .mapHeader h2 {
+    font-size: 23px;
+  }
+}
+@media (max-height: 675px) and (min-width: 721px) {
+  #route {
+    bottom: 27%;
+  }
+  #route button {
+    width: 8.3vh;
+  }
+  #studyCard {
+    height: 16%;
+    bottom: 6.4%;
+  }
+}
+@media (max-height: 580px) {
+  dialog {
+    --gap: 10px;
+    padding: 14px 21px;
+  }
+  #menuTitle {
+    margin: 9px 0 12px;
+  }
+  .toggles label {
+    min-height: 40px;
+    font-size: 16px;
+  }
+  #opponents .avatar {
+    width: clamp(38px, 10.6vh, 58px);
+  }
+  .duelVista {
+    height: 124px;
+  }
+  .duelVista h3 {
+    font-size: 27px;
+    margin: 2px 0;
+  }
+  .duelVista p {
+    margin-top: 2px;
+  }
+  .duelVista .avatar {
+    top: 31%;
+  }
+  #menu[data-panel='map'] {
+    max-height: calc(100dvh - 24px);
+  }
+  #mapPanel .mapHeader {
+    top: 4%;
+    gap: 11px;
+  }
+  #mapPanel .mapHeader h2 {
+    font-size: 22px;
+  }
+  #menu[data-panel='map'] #mapPanel #chapterSeal {
+    top: 14%;
+    padding: 2px 9px;
+  }
+  #route {
+    top: 22%;
+    bottom: 27%;
+  }
+  #route button {
+    width: 7.6vh;
+    font-size: 17px;
+    min-width: 37px;
+    min-height: 37px;
+  }
+  #books button {
+    height: 24px;
+  }
+  #studyCard {
+    height: 75px;
+    bottom: 6%;
+    padding: 0 15px;
+  }
+  #studyCard #mapDiagram {
+    width: 55px;
+  }
+}
+@media (max-height: 540px) and (min-width: 530px) {
+  #menu[data-panel='duel'] {
+    width: 760px;
+  }
+  #duelPanel {
+    display: grid;
+    grid-template-columns: 1.14fr 1fr;
+  }
+  #duelPanel .duelVista {
+    grid-column: 1;
+    grid-row: 1/4;
+    height: 100%;
+  }
+  #opponents {
+    grid-column: 2;
+  }
+  #opponents button,
+  .sides button {
+    font-size: 14px;
+  }
+  #duelPanel > .row {
+    grid-column: 2;
+  }
+  #duelPanel > .replaceNote {
+    grid-column: 1/3;
+  }
+  .duelVista .avatar {
+    width: 23%;
+    top: 29%;
+  }
+  .sides i {
+    width: 28px;
+  }
+  #optionalAI {
+    grid-column: 1/3;
+  }
+  #duelPanel .row .plaque {
+    height: 39px;
+    font-size: 15px;
+  }
+  #menu[data-panel='daily'] {
+    width: 570px;
+  }
+  #dailyPanel {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 7px;
+    justify-items: center;
+  }
+  .dailyBoard {
+    grid-row: 1/5;
+  }
+  .dailyBoard canvas {
+    width: min(49vh, 190px);
+  }
+  #dailyPanel h3 {
+    margin: 0;
+    font-size: 18px;
+  }
+  #dailyPanel #calendar {
+    margin: 0;
+    font-size: 12px;
+  }
+  #dailyStart {
+    width: 205px;
+    font-size: 18px;
+    height: 43px;
+  }
+  #dailyNote {
+    font-size: 13px;
+  }
+  #menu[data-panel='map'] #mapPanel #chapterSeal {
+    display: none;
+  }
+  #mapPanel .mapHeader {
+    top: 5%;
+  }
+  #mapPanel .mapHeader small {
+    display: none;
+  }
+  #route {
+    top: 21%;
+    left: 5%;
+    bottom: 13%;
+    right: 35%;
+  }
+  #studyCard {
+    bottom: 14%;
+    right: 3%;
+    top: 23%;
+    left: auto;
+    width: 27%;
+    height: auto;
+    transform: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    padding: 5px 12px;
+  }
+  #studyCard #mapDiagram {
+    width: min(20vh, 86px);
+  }
+  #studyCard > div {
+    width: auto;
+  }
+  #studyCard .plaque {
+    width: 95%;
+    height: 36px;
+    min-height: 32px;
+    font-size: 16px;
+  }
+  .actions button {
+    height: 39px;
+    font-size: 16px;
+  }
+  #pausedAt {
+    display: none;
+  }
+  #landscapes button {
+    height: 72px;
+  }
+  #scenePanel p {
+    display: none;
+  }
+}
+@media (max-height: 365px) {
+  #studyCard #mapDiagram,
+  .replaceNote {
+    display: none;
+  }
+  #route {
+    top: 23%;
+  }
+}
+
+/* The game clock stays paused while a player follows a line. */
+#menu[data-panel='review'] {
+  width: 780px;
+  padding: 24px 30px 33px;
+}
+#reviewPanel:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.33fr) 1fr;
+  gap: 28px;
+}
+#reviewBoard {
+  display: block;
+  width: 100%;
+  box-shadow:
+    0 0 0 2px #9c6536,
+    0 0 0 4px #ffdd94,
+    0 4px 11px #54260563;
+  border-radius: 5px;
+}
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: center;
+}
+#versions button {
+  font-size: 16px;
+  height: 39px;
+  min-height: 35px;
+}
+#stoneName {
+  margin: 4px 0 0;
+  font: 700 19px var(--serif);
+}
+#stoneName:before {
+  display: inline-block;
+  content: '';
+  margin-right: 8px;
+  vertical-align: -1px;
+  width: 16px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #46231388;
+  background: radial-gradient(circle at 30% 24%, #7c7585, #251e36 60%, #0a0414);
+}
+#stoneName.pale:before {
+  background: radial-gradient(circle at 30% 24%, #fff, #fff9ef 60%, #bcaa94);
+}
+#stoneName:not([class='dark'], [class='pale']):before {
+  display: none;
+}
+#commentary {
+  min-height: 3.3em;
+  font-size: 15px;
+  margin-top: -8px;
+  max-width: 18em;
+}
+.scrub {
+  width: 95%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+#through {
+  flex: 1;
+  min-width: 20px;
+  accent-color: #216254;
+  height: 20px;
+}
+#follow {
+  min-width: 121px;
+  min-height: 42px;
+  font: 700 16px var(--serif);
+}
+#follow svg {
+  width: 17px;
+}
+#result .recap {
+  gap: clamp(2px, 1vw, 10px);
+}
+#result .recap button {
+  padding: 0 5px;
+  gap: 4px;
+}
+@media (max-width: 690px) and (min-height: 505px), (max-width: 529px) {
+  #menu[data-panel='review'] {
+    width: 432px;
+    padding: 17px 20px 20px;
+  }
+  #menu[data-panel='review'] #menuTitle {
+    font-size: 22px;
+    margin-bottom: 18px;
+  }
+  #reviewPanel:not([hidden]) {
+    display: flex;
+    gap: 17px;
+  }
+  #reviewBoard {
+    width: min(100%, 42dvh);
+  }
+  .notes {
+    width: 100%;
+    gap: 10px;
+  }
+  #replayName {
+    display: none;
+  }
+  #stoneName {
+    font-size: 16px;
+    margin: 0;
+  }
+  #commentary {
+    font-size: 13px;
+    min-height: 3.25em;
+    margin: 0;
+  }
+  .notes .round {
+    width: 37px;
+    height: 37px;
+    min-width: 37px;
+    min-height: 37px;
+  }
+  .notes .row {
+    gap: 9px;
+  }
+  #versions button {
+    font-size: 15px;
+    height: 34px;
+  }
+  #follow {
+    min-height: 37px;
+  }
+}
+@media (max-height: 600px) and (min-width: 530px) {
+  #menu[data-panel='review'] {
+    width: min(700px, 94vw);
+    padding: 23px 25px;
+  }
+  #menu[data-panel='review'] #menuTitle {
+    display: none;
+  }
+  #reviewPanel:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(221px, 1.06fr);
+    display: grid;
+    gap: 20px;
+  }
+  #reviewBoard {
+    width: min(100%, 65dvh);
+    margin: auto;
+  }
+  .notes {
+    gap: 9px;
+  }
+  #replayName {
+    font-size: 17px;
+  }
+  #stoneName {
+    font-size: 16px;
+    margin: 0;
+  }
+  #commentary {
+    font-size: 13px;
+    margin: 0;
+  }
+  .notes .round {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+  #versions button {
+    height: 31px;
+    font-size: 15px;
+  }
+  .notes .row {
+    gap: 7px;
+  }
+  #follow {
+    min-height: 34px;
+  }
+}
+@media (max-width: 400px) {
+  #result .recap button {
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  #result .recap svg {
+    width: 14px;
+  }
+}
+
+@media (max-width: 529px) and (max-height: 598px) {
+  #reviewBoard {
+    width: min(100%, 39dvh);
+  }
+  #reviewPanel:not([hidden]) {
+    gap: 11px;
+  }
+  .notes {
+    gap: 7px;
+  }
+}
+
+#opponents button small {
+  font:
+    600 12px/1 'PingFang SC',
+    sans-serif;
+  letter-spacing: 0.1em;
+  color: #91602e;
+  margin-top: -2px;
+}
+#opponents [aria-pressed='true'] small {
+  color: #ae441c;
+}
+.stamp {
+  position: absolute;
+  writing-mode: vertical-rl;
+  font: 900 18px/1 var(--serif);
+  letter-spacing: 0.14em;
+  padding: 5px 3px 3px;
+  background: #a53920;
+  color: #ffe2ad;
+  border: 1px solid #ffe0a5;
+  border-radius: 5px 8px 4px 6px;
+  box-shadow:
+    0 0 0 2px #a53822,
+    0 3px 4px #56240066,
+    inset 0 0 0 1px #bc4c28;
+  rotate: 9deg;
+  pointer-events: none;
+}
+#chapterMark {
+  top: 25px;
+  right: 89px;
+}
+#resultMark {
+  top: 20px;
+  right: 28px;
+  animation: certify 0.32s cubic-bezier(0.2, 0.91, 0.5, 1.25) 0.53s backwards;
+}
+@keyframes certify {
+  from {
+    scale: 1.7;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@media (max-width: 720px) {
+  #chapterMark {
+    right: 22px;
+    top: 14%;
+    font-size: 14px;
+  }
+  #opponents button small {
+    font-size: 11px;
+  }
+  #resultMark {
+    top: 16px;
+    right: 18px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 610px) {
+  #chapterMark {
+    top: 14%;
+    font-size: 14px;
+  }
+  #opponents button small {
+    display: none;
+  }
+  #resultMark {
+    font-size: 14px;
+  }
+}
+@media (max-height: 540px) and (min-width: 530px) {
+  #chapterMark {
+    top: 17px;
+    right: 19%;
+  }
+}
