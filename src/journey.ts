@@ -100,6 +100,12 @@ export function study(key: number | string): Study {
 export const goalText = (s: Study, left = s.limit) =>
   s.defend ? '守住 ' + left + ' 手' : left + ' 手内连五'
 
+export function puzzleStatus(s: Study, left: number) {
+  // A one-move puzzle's category and objective would both say "Win in 1".
+  const cue = s.kind === '一手胜' ? '执' + sideName(s.side) : s.kind
+  return cue + ' · ' + (left > 0 ? goalText(s, left) : '最后一手')
+}
+
 export function teaching(s: Study) {
   if (s.key === 0) return '先连成两端都空的四子，再从另一端取胜。'
   if (s.defend) return '挡住对手每一次冲四，守到最后一手。'

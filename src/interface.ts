@@ -6,7 +6,7 @@ import { V, clamp } from './art'
 import { id, inside } from './rules.ts'
 import type { Match } from './game'
 import type { Hall } from './hall'
-import { count, digits, goalText, sideName, teaching } from './journey'
+import { count, digits, puzzleStatus, sideName, teaching } from './journey'
 import { $, by, button, face, notice, plate, setIcon, stars } from './ui'
 
 export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
@@ -199,7 +199,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     put(
       by('moves'),
       s
-        ? s.kind + ' · ' + (game.remaining > 0 ? goalText(s, game.remaining) : '最后一手')
+        ? puzzleStatus(s, game.remaining)
         : (mode === 'game' ? (game.online ? localRival!.name + ' · ' : '本地 AI · ') : '') +
             moves.length +
             ' 手',

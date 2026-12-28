@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { translate, preferredLanguage } from '../src/locale.ts'
 import { phrases } from '../src/translations.ts'
-import { study, goalText, teaching, count, keepers } from '../src/journey.ts'
+import { study, goalText, puzzleStatus, teaching, count, keepers } from '../src/journey.ts'
 import { describe } from '../src/notation.ts'
 import { pieces } from '../src/score-data.ts'
 
@@ -61,6 +61,21 @@ test('词表唯一，四种语言都保留占位符', () => {
         Array.from({ length: fields }, (_, i) => i + 1),
         localized,
       )
+    }
+  }
+})
+test('一手胜关卡标明执子颜色，四语提示不会重复目标', () => {
+  assert.equal(translate(puzzleStatus(study(1), 1), 'en'), 'Black · Win in 1')
+  assert.equal(translate(puzzleStatus(study(3), 1), 'en'), 'White · Win in 1')
+  assert.equal(translate(puzzleStatus(study(0), 1), 'en'), 'Open four · Win in 1')
+  for (let key = 0; key < count; key++) {
+    const s = study(key)
+    for (let left = s.limit; left >= 0; left--) {
+      for (const lang of ['zh', 'en', 'ja', 'ko']) {
+        const [cue, goal] = translate(puzzleStatus(s, left), lang).split(' · ')
+        assert.notEqual(cue, goal)
+        assert.equal(goal, translate(left ? goalText(s, left) : '最后一手', lang))
+      }
     }
   }
 })

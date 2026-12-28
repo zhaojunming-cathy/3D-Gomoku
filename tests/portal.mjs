@@ -208,10 +208,14 @@ async function run(mode) {
     'stop',
     'progress 2',
   ])
+  await click('rematch')
+  await frame.waitForFunction(() => document.querySelector('#mode').textContent.includes('Five Petals'))
+  assert.equal(await frame.locator('#moves').innerText(), 'Black · Win in 1')
+  assert.equal((await events()).at(-1), 'start')
   console.log(
     engine,
     mode,
-    'cross-origin iframe, 800x450 text, locale, mute, save, full first win and lifecycle passed',
+    'cross-origin iframe, 800x450 text, locale, mute, save, first win, next puzzle and lifecycle passed',
   )
   await page.close()
 }
