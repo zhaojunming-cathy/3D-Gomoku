@@ -15,3 +15,6 @@ supabase/.temp/
 # Generated portal folders and verified ZIPs
 dist/crazygames*/
 dist/crazygames*.zip
+
+# Douyin IDE generated project
+dist/douyin/
