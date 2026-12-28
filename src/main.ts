@@ -139,6 +139,9 @@ export async function play(hall: Hall, timber: Promise<ImageBitmap | undefined>)
   document.addEventListener('visibilitychange', () => {
     last = performance.now()
     budget.reset()
+    // Stop the same clock used for SDK events and ads. On return, recheck
+    // pause/overlay state and any hint earned while the tab was hidden.
+    hall.track()
   })
   let pause = false,
     tension = 0

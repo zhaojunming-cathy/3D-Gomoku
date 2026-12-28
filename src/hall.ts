@@ -1,4 +1,5 @@
 import { Advertising } from './platform/advertising'
+import { allowsMidgame, supportsAutoHints } from './ad-placements'
 import { deviceStore, Gameplay, platform } from './platform'
 import { put, attribute, paintLabels } from './language'
 import type { FriendStart, Match } from './game'
@@ -83,16 +84,18 @@ export class Hall {
   playtime = new Gameplay()
   syncGameplay() {
     const g = this.game
-    this.playtime.set(
+    const playing =
       !!g &&
-        this.active &&
-        !this.adBusy &&
-        !this.dialog.open &&
-        by('collection').hidden &&
-        !g.endedGame &&
-        !g.frozen &&
-        (g.mode !== 'friend' || !!this.friends?.available),
-    )
+      this.active &&
+      !document.hidden &&
+      !this.adBusy &&
+      !this.dialog.open &&
+      by('collection').hidden &&
+      !g.endedGame &&
+      !g.frozen &&
+      (g.mode !== 'friend' || !!this.friends?.available)
+    this.playtime.set(playing)
+    return playing
   }
   audio = new Sound()
   options = {
@@ -119,16 +122,17 @@ export class Hall {
     return this.ads.busy
   }
   private hints = 0
+  private autoHintsOn = false
+  private saveHints(count: number) {
+    this.hints = count
+    if (!count) this.autoHintsOn = false
+    try {
+      platform.progress?.setItem('autoHints', String(count))
+    } catch {}
+  }
   private get canGuide() {
     const g = this.game
-    return (
-      !!g &&
-      !g.master &&
-      !g.demo &&
-      g.phase === 'ready' &&
-      g.marked < 0 &&
-      (g.mode === 'game' || (g.mode === 'puzzle' && g.puzzle?.key !== 0))
-    )
+    return !!g && supportsAutoHints(g) && g.phase === 'ready' && g.marked < 0
   }
   private requestAd(kind: 'midgame' | 'rewarded') {
     return this.ads.request(
@@ -313,6 +317,9 @@ export class Hall {
   }
   enter(round: Pending) {
     this.active = false
+    // Only the balance survives a restart, a different board or a restored save.
+    // Clear consent before Match.start can synchronously call track().
+    this.autoHintsOn = false
     this.close()
     if (!this.game) {
       this.pending = round
@@ -351,7 +358,7 @@ export class Hall {
   // Save only landed moves. If the player left while the fox was thinking,
   // starting the saved round will request a fresh local reply.
   track() {
-    this.syncGameplay()
+    const playing = this.syncGameplay()
     const g = this.game
     if (!g || !this.active || g.demo || g.master || g.mode === 'friend' || g.phase === 'flying') return
     if (g.endedGame) {
@@ -365,12 +372,8 @@ export class Hall {
       }
       return
     }
-    if (this.hints > 0 && this.canGuide && !this.dialog.open && !this.adBusy && g.suggestion() >= 0) {
-      this.hints--
-      try {
-        platform.progress?.setItem('autoHints', String(this.hints))
-      } catch {}
-      g.reveal()
+    if (playing && this.autoHintsOn && this.hints > 0 && this.canGuide && g.reveal() >= 0) {
+      this.saveHints(this.hints - 1)
       return
     }
     const snapshot = g.snapshot()
@@ -438,8 +441,17 @@ export class Hall {
     if (panel === 'pause' && this.game) {
       const friend = this.game.mode === 'friend'
       const offer = !this.hints && this.canGuide && this.ads.ready('rewarded', this.playtime.seconds)
-      by('autoHints').hidden = by('hintOffer').hidden = !offer
-      if (offer) put(by('hintOffer'), '也可在棋盘免费点提示。使用提示会影响星级。')
+      const toggle = this.hints > 0 && supportsAutoHints(this.game)
+      by('autoHints').hidden = !offer
+      by('toggleHints').hidden = !toggle
+      by('hintOffer').hidden = !offer && !toggle
+      if (toggle) plate(by('toggleHints'), this.autoHintsOn ? '关闭自动提示' : '本局开启自动提示')
+      if (toggle || offer) {
+        const note = toggle
+          ? '剩余 ' + this.hints + ' 次，换局后自动关闭'
+          : '本局立即启用，也可免费点提示'
+        put(by('hintOffer'), note + (this.game.puzzle ? ' · 使用提示最多得两星' : ''))
+      }
       for (const id of ['reset', 'choose', 'change']) by(id).hidden = friend
       by('resign').hidden = !friend
       put(
@@ -843,18 +855,32 @@ export class Hall {
     plate(by('dailyStart'), j.days[key] ? '再试一次' : j.current?.key === key ? '接着下' : '前去挑战')
   }
   private setupPlay() {
+    by('toggleHints').onclick = () => {
+      if (
+        this.adBusy ||
+        !this.dialog.open ||
+        this.panel !== 'pause' ||
+        !this.hints ||
+        !this.game ||
+        !supportsAutoHints(this.game)
+      )
+        return
+      this.autoHintsOn = !this.autoHintsOn
+      this.close()
+      this.track()
+    }
     by('autoHints').onclick = async () => {
-      if (this.adBusy || !this.canGuide || this.hints || this.panel !== 'pause') return
+      if (this.adBusy || !this.dialog.open || !this.canGuide || this.hints || this.panel !== 'pause')
+        return
       const rewarded = await this.requestAd('rewarded')
       if (!rewarded) {
         by('autoHints').hidden = true
         put(by('hintOffer'), '暂时没有广告，可继续对弈。')
         return
       }
-      this.hints = 3
-      try {
-        platform.progress?.setItem('autoHints', '3')
-      } catch {}
+      this.saveHints(3)
+      if (!this.dialog.open || this.panel !== 'pause') return
+      this.autoHintsOn = true
       this.close()
       notice('已获得 3 次自动提示')
       this.track()
@@ -885,12 +911,7 @@ export class Hall {
         return
       }
       const key = g.puzzle?.key
-      const nextLevel = g.solved && typeof key === 'number' && key > 0 && key < count - 1
-      if (
-        (nextLevel || g.mode === 'game' || g.mode === 'pair') &&
-        !g.master &&
-        this.ads.ready('midgame', this.playtime.seconds)
-      )
+      if (allowsMidgame(g) && this.ads.ready('midgame', this.playtime.seconds))
         await this.requestAd('midgame')
       if (g.solved && typeof key === 'number') {
         if (key === count - 1) {

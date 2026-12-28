@@ -17,7 +17,7 @@ const now=performance.now.bind(performance)
 window.timeOffset=0
 performance.now=()=>now()+window.timeOffset
 const events=window.events=[]
-const save=window.save={}
+const save=window.save=window.mockProgress??{}
 window.CrazyGames={SDK:{
   environment:'crazygames',
   init:async()=>{ events.push('init') },
@@ -35,6 +35,23 @@ window.CrazyGames={SDK:{
   ad:{requestAd(type,options){events.push('ad '+type);window.ad=options; options.adStarted()}}
 }}`
 mkdirSync('test-output', { recursive: true })
+// Change only the host's visibility and monotonic clock. Repeated events must
+// not cause another SDK transition, and a paused board must stay paused.
+const hide = (frame, hidden) =>
+  frame.evaluate((hidden) => {
+    if (hidden) Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    else delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+async function background(frame, playing) {
+  const before = await frame.evaluate(() => window.events.length)
+  await hide(frame, true)
+  await frame.evaluate(() => (window.timeOffset += 180000))
+  await hide(frame, false)
+  const transitions = await frame.evaluate((n) => window.events.slice(n), before)
+  assert.deepEqual(transitions, playing ? ['stop', 'start'] : [])
+}
 async function run(mode) {
   const full = mode === 'full'
   const attempts = []
@@ -42,6 +59,7 @@ async function run(mode) {
     locale: 'zh-CN',
     viewport: { width: 800, height: 450 },
     deviceScaleFactor: 1,
+    reducedMotion: full ? 'reduce' : 'no-preference',
   })
   page.setDefaultTimeout(18000)
   page.on('pageerror', (e) => errors.push(e.message))
@@ -134,6 +152,12 @@ async function run(mode) {
     await click('cancel')
     await click('new')
     await frame.locator('[data-mode=game]').click()
+    await frame.evaluate(() => (window.timeOffset += 30000))
+    await background(frame, true)
+    await click('settings')
+    assert(await frame.locator('#autoHints').isHidden(), 'background time unlocked a rewarded ad')
+    await background(frame, false)
+    await click('continue')
     await frame.evaluate(() => (window.timeOffset += 65000))
     await click('settings')
     await click('autoHints')
@@ -145,17 +169,19 @@ async function run(mode) {
     await frame.evaluate(() => (window.timeOffset += 65000))
     await click('settings')
     await click('autoHints')
+    await hide(frame, true)
     await frame.evaluate(() => {
       window.ad.adFinished()
       window.ad.adFinished()
     })
     await frame.locator('#menu').waitFor({ state: 'hidden' })
+    assert.equal(await frame.evaluate(() => window.save.autoHints), '3')
+    assert.equal((await events()).at(-1), 'ad rewarded')
+    await hide(frame, false)
     assert.equal(await frame.evaluate(() => window.save.autoHints), '2')
     assert(await frame.locator('#sound').isDisabled())
-    console.log(
-      mode,
-      'invite URI, join listener, room state, ad cancellation and one-time reward passed',
-    )
+    await checkAdRounds(page, frame, click, shot)
+    console.log(mode, 'rooms, visibility, reward balance, opt-in, stars and both midgame paths passed')
     return page.close()
   }
   const checkText = async () => {
@@ -191,7 +217,11 @@ async function run(mode) {
   assert.equal((await events()).at(-1), 'start')
   await checkText()
   await shot('game')
+  await background(frame, true)
   await click('settings')
+  await background(frame, false)
+  assert(await frame.locator('#autoHints').isHidden())
+  assert(await frame.locator('#toggleHints').isHidden())
   await checkText()
   await click('continue')
   assert.deepEqual((await events()).slice(-3), ['start', 'stop', 'start'])
@@ -214,18 +244,173 @@ async function run(mode) {
     'stop',
     'start',
     'stop',
+    'start',
+    'stop',
     'progress 2',
   ])
   await click('rematch')
   await frame.waitForFunction(() => document.querySelector('#mode').textContent.includes('Five Petals'))
   assert.equal(await frame.locator('#moves').innerText(), 'Black · Win in 1')
   assert.equal((await events()).at(-1), 'start')
+  await frame.evaluate(() => (window.timeOffset += 185000))
+  await click('settings')
+  assert(await frame.locator('#autoHints').isHidden())
+  assert(await frame.locator('#toggleHints').isHidden())
+  assert(!(await events()).some((e) => String(e).startsWith('ad ')))
   console.log(
     engine,
     mode,
     'cross-origin iframe, 800x450 text, locale, mute, save, first win, next puzzle and lifecycle passed',
   )
   await page.close()
+}
+
+async function checkAdRounds(page, frame, click, shot) {
+  const hints = () => frame.evaluate(() => window.save.autoHints)
+  const save = () => frame.evaluate(() => JSON.parse(window.save.yijing_journey_v1))
+  const ads = () => frame.evaluate(() => window.events.filter((e) => String(e).startsWith('ad ')))
+  const eligible = () => frame.evaluate(() => (window.timeOffset += 185000))
+  const toggle = frame.locator('#toggleHints')
+  const offer = frame.locator('#autoHints')
+  const top = async () => {
+    await page.keyboard.press('2')
+    await frame.locator('body[data-sight=top]').waitFor()
+  }
+  const step = 720 / (2 * 25.3 * Math.tan(Math.PI / 9))
+  const move = (x, z) => page.mouse.click(640 + x * step, 360 + z * step)
+  const requests = ['ad rewarded', 'ad rewarded']
+  assert.deepEqual(await ads(), requests)
+
+  // Leave the AI match with two credits. The puzzle must still allow three stars.
+  await click('settings')
+  assert.match(await toggle.innerText(), /Turn off/)
+  await click('choose')
+  await frame.locator('#route button[data-key="1"]').click()
+  await click('playStudy')
+  await click('settings')
+  assert.match(await toggle.innerText(), /Enable/)
+  assert.match(await frame.locator('#hintOffer').innerText(), /2 left.*2 stars/s)
+  assert(await offer.isHidden())
+  assert.equal((await save()).current.hinted, false)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await frame.waitForFunction(() => innerWidth === 320)
+  await shot('saved-hints')
+  assert(await toggle.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await frame.waitForFunction(() => innerWidth === 1280)
+  await click('continue')
+  await eligible()
+  await top()
+  await move(-4, 3)
+  await click('rematch') // Failed puzzle, no ad even after three minutes.
+  assert.deepEqual(await ads(), requests)
+  await top()
+  await move(2, 0)
+  await frame.locator('#result').waitFor()
+  assert.equal((await save()).stars[1], 3)
+  assert.equal(await hints(), '2')
+  await click('rematch') // Next level, the SDK fails.
+  requests.push('ad midgame')
+  assert(await frame.locator('#playArea').evaluate((el) => el.inert))
+  await frame.evaluate(() => document.getElementById('rematch').click())
+  await background(frame, false)
+  assert.deepEqual(await ads(), requests)
+  await frame.evaluate(() => {
+    window.ad.adError()
+    window.ad.adFinished()
+  })
+  await frame.locator('#turn').waitFor()
+  assert.equal((await save()).current.key, 2)
+  assert.equal((await save()).current.hinted, false)
+
+  // Re-enable without another ad. One charge applies to this board only.
+  await click('settings')
+  await click('toggleHints')
+  assert.equal(await hints(), '1')
+  assert.equal((await save()).current.hinted, true)
+  await top()
+  await move(2, 1)
+  await frame.locator('#result').waitFor()
+  assert.equal((await save()).stars[2], 2)
+  await click('rematch')
+  assert.equal((await save()).current.hinted, false)
+  assert.equal(await hints(), '1')
+  await click('settings')
+  await click('quit')
+  await click('daily')
+  await click('dailyStart')
+  assert.equal((await save()).current.hinted, false)
+  assert.equal(await hints(), '1')
+  await click('settings')
+  await click('toggleHints')
+  assert.equal(await hints(), '0')
+  assert.equal((await save()).current.hinted, true)
+
+  // Play a real pass-and-play match, then complete the interstitial twice.
+  await click('settings')
+  await click('quit')
+  await click('pair')
+  await eligible()
+  await click('settings')
+  assert(await toggle.isHidden())
+  assert(await offer.isHidden())
+  await click('continue')
+  await top()
+  for (let i = 0; i < 9; i++) {
+    await move(Math.floor(i / 2) - 2, i % 2)
+    if (i < 8)
+      await frame.waitForFunction(
+        (n) => JSON.parse(window.save.yijing_journey_v1).current?.played.length === n,
+        i + 1,
+      )
+  }
+  await click('rematch')
+  requests.push('ad midgame')
+  assert.deepEqual(await ads(), requests)
+  await frame.evaluate(() => {
+    window.ad.adFinished()
+    window.ad.adFinished()
+  })
+  await frame.locator('#turn').waitFor()
+  const restarted = await save()
+  assert.equal(restarted.current.mode, 'pair')
+  assert.deepEqual(restarted.current.played, [])
+  assert.equal(restarted.pair.wins, 1)
+  assert.equal(await hints(), '0')
+  assert.deepEqual(await ads(), requests)
+
+  // Boot with an existing SDK save, one move from winning against the AI.
+  // Reloading must restore the balance without spending it or switching it on.
+  await page.addInitScript(() => {
+    window.mockProgress = {
+      autoHints: '2',
+      yijing_journey_v1: JSON.stringify({
+        current: { mode: 'game', fox: 0, side: 1, played: [110, 80, 111, 81, 112, 82, 113, 83] },
+      }),
+    }
+  })
+  await frame.goto(frameUrl)
+  await frame.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
+  await click('begin')
+  await click('settings')
+  assert.match(await toggle.innerText(), /Enable/)
+  assert.equal(await hints(), '2')
+  await click('toggleHints')
+  assert.equal(await hints(), '1')
+  await click('settings')
+  assert.match(await toggle.innerText(), /Turn off/)
+  await click('toggleHints')
+  assert.equal(await hints(), '1')
+  await eligible()
+  await top()
+  await move(2, 0)
+  await click('rematch')
+  assert.deepEqual(await ads(), ['ad midgame'])
+  await frame.evaluate(() => window.ad.adFinished())
+  await frame.locator('#turn').waitFor()
+  assert.equal((await save()).current.mode, 'game')
+  assert.deepEqual((await save()).current.played, [])
+  assert.equal(await hints(), '1')
 }
 try {
   for (const mode of process.argv.length > 2 ? process.argv.slice(2) : ['basic', 'blocked', 'full'])

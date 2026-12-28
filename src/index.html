@@ -338,8 +338,11 @@
       <section id="pausePanel" hidden>
         <div id="pausedAt"></div>
         <button id="continue" class="plaque">继续对弈</button>
-        <button id="autoHints" class="plaque" hidden>看广告获 3 次自动提示</button>
-        <small id="hintOffer" role="status" hidden>也可在棋盘免费点提示。使用提示会影响星级。</small>
+        <button id="autoHints" class="plaque ivory" aria-describedby="hintOffer" hidden>
+          看广告获 3 次自动提示
+        </button>
+        <button id="toggleHints" class="plaque ivory" aria-describedby="hintOffer" hidden></button>
+        <small id="hintOffer" role="status" hidden></small>
         <div class="actions">
           <button id="reset" data-i="replay">重新开局</button>
           <button id="choose" data-i="scroll">关卡图卷</button>

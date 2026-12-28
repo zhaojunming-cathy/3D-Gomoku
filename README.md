@@ -166,6 +166,8 @@
 
 CrazyGames 的入口是 [crazy-entry.ts](src/crazy-entry.ts)。平台控制全屏，平台静音优先，关卡进度交给 SDK Data。平台不可用时可以在本地继续单人或同屏对局。打开 [送审说明](release/crazygames/README.md) 查看平台表单、介绍、封面、视频和测试命令。
 
+[广告开发备忘录](docs/CrazyGames-广告开发备忘录.md) 记录了 Full 版的广告触发条件、提示奖励和后续验收事项。运行 `npm run test:portal` 可在本地用模拟 SDK 验证 Basic 和 Full，不会请求真实广告。
+
 ## 静态发布
 
 [项目站点](https://zhaojunming-cathy.github.io/3D-Gomoku/) 使用 `gh-pages` 分支的根目录。更新分包版时，需要把 `dist/web/` 的全部内容放到站点根目录，包括 `index.html`、`res/` 和 `.nojekyll`。资源路径相对页面解析，适用于项目子目录。先放入新资源，再替换首页，短期保留旧资源可照顾尚未刷新的页面。构建和检查不会推送分支或更新线上站点。

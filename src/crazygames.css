@@ -44,6 +44,17 @@
 .portals:has(#friends[hidden]) {
   justify-content: space-evenly;
 }
+#autoHints,
+#toggleHints {
+  font-size: clamp(15px, 4.5vw, 18px);
+  letter-spacing: 0.02em;
+}
+#hintOffer {
+  max-width: 32ch;
+  margin-top: calc(var(--gap) * -0.5);
+  line-height: 1.4;
+  text-wrap: balance;
+}
 @media (max-aspect-ratio: 1/1) {
   .hall h1.gameBrand {
     font-size: min(11.8vw, 6.3vh, 80px);
