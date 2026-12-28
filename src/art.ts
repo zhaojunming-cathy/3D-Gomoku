@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { createSurface } from './surface'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
@@ -129,7 +130,7 @@ export function bake(g: T.Group, paint = true) {
   return g
 }
 export function texture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, srgb = true) {
-  const cn = document.createElement('canvas')
+  const cn = createSurface()
   cn.width = w
   cn.height = h
   draw(cn.getContext('2d', { willReadFrequently: w >= 1024 })!)

@@ -3,8 +3,6 @@ import { V, bake, clamp, group, haze, mesh, orb, rng, rod, texture } from './art
 import { occlusion } from './occlusion'
 import { tintable } from './dyes'
 import type { garden, sky } from './garden'
-import { file } from './files'
-import { by, notice } from './ui'
 
 const palettes = [
   // Fog, sun, hemisphere, bounce, rim, sky, canopy, pine, meadow
@@ -305,6 +303,11 @@ export function realms(
   world: ReturnType<typeof garden>,
   skyU: ReturnType<typeof sky>,
   redraw: () => void,
+  landscape: {
+    load(index: number): Promise<T.Texture>
+    busy(value: boolean): void
+    failure(message: string): void
+  },
 ) {
   let chosen = 0,
     painted = 0
@@ -312,7 +315,6 @@ export function realms(
   const motion = new Map<number, (time: number, camera: T.Camera) => void>()
   const regions = new Map<number, T.Group>()
   const cache = new Map<number, T.Texture>()
-  const loader = new T.TextureLoader()
   let token = 0
   function apply(n: number, texture?: T.Texture) {
     if (n === painted) return
@@ -337,16 +339,15 @@ export function realms(
   }
   async function select(n: number) {
     const serial = ++token
-    const icon = by('scenery')
     chosen = n
     if (!n || cache.has(n)) {
-      icon.removeAttribute('aria-busy')
+      landscape.busy(false)
       apply(n, cache.get(n))
       return
     }
-    icon.setAttribute('aria-busy', 'true')
+    landscape.busy(true)
     try {
-      const texture = await loader.loadAsync(file('scape' + n))
+      const texture = await landscape.load(n)
       if (token !== serial) {
         texture.dispose()
         return
@@ -363,9 +364,9 @@ export function realms(
     } catch {
       if (token !== serial) return
       apply(0)
-      notice('山景暂未载入，先在春日云庭对弈。')
+      landscape.failure('山景暂未载入，先在春日云庭对弈。')
     } finally {
-      if (serial === token) icon.removeAttribute('aria-busy')
+      if (serial === token) landscape.busy(false)
     }
   }
   return {

@@ -25,14 +25,42 @@ export function seal(type: Stamp) {
           c.fillStyle = g
           c.fillRect(-r, -r, r * 2, r * 2)
         }
+        // Mini-game canvases have the drawing primitives but may lack Path2D.
+        function trace(d: string) {
+          const path = d.match(/[MLCQZ]|-?\d+/g)!
+          let i = 0
+          const n = () => Number(path[i++])
+          c.beginPath()
+          while (i < path.length) {
+            switch (path[i++]) {
+              case 'M':
+                c.moveTo(n(), n())
+                break
+              case 'L':
+                c.lineTo(n(), n())
+                break
+              case 'Q':
+                c.quadraticCurveTo(n(), n(), n(), n())
+                break
+              case 'C':
+                c.bezierCurveTo(n(), n(), n(), n(), n(), n())
+                break
+              case 'Z':
+                c.closePath()
+                break
+            }
+          }
+        }
         function stroke(d: string, color: string, size: number) {
           c.lineWidth = size
           c.strokeStyle = color
-          c.stroke(new Path2D(d))
+          trace(d)
+          c.stroke()
         }
         function fill(d: string, color: string | CanvasGradient) {
           c.fillStyle = color
-          c.fill(new Path2D(d))
+          trace(d)
+          c.fill()
         }
         if (type === 'tide') {
           // The faint inner wake, double crests and floating sparks all share one

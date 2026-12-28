@@ -12,15 +12,25 @@ const pending = new Map<ModelId, Promise<void>>()
 
 // All exhibits share geometry and materials, including identical items in the garden.
 // Only a fade or a per-character expression needs its own material.
-export async function loadModels(progress: (n: number) => void, full = false) {
+export async function loadModels(
+  progress: (n: number) => void,
+  full = false,
+  yieldFrame?: () => Promise<void>,
+) {
   const ids: ModelId[] = full ? [...common, 'dragon', 'phoenix', 'travel'] : [...common]
   let done = 0
-  await Promise.all(
-    ids.map(async (id) => {
-      await loadModel(id)
-      progress(++done / ids.length)
-    }),
-  )
+  async function load(id: ModelId) {
+    await loadModel(id)
+    progress(++done / ids.length)
+  }
+  // Packaged bytes are local on mobile. Avoid holding eleven decompressed
+  // buffers at once and let native hosts present progress between models.
+  if (yieldFrame) {
+    for (const id of ids) {
+      await load(id)
+      await yieldFrame()
+    }
+  } else await Promise.all(ids.map(load))
 }
 
 export function ready(id: ModelId) {

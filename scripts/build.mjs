@@ -3,11 +3,9 @@ import fs from 'node:fs'
 import { packagePortal, title } from './portal-package.mjs'
 import { basename } from 'node:path'
 import { createHash } from 'node:crypto'
-import { gzipSync } from 'node:zlib'
 import { publicGame } from '../src/room-config.ts'
-import { packModel } from '../src/modelBytes.ts'
 import { pieces } from '../src/score-data.ts'
-import { sliceModel } from './modelSlices.mjs'
+import { modelAssets } from './model-assets.mjs'
 const fallback = new URL(process.env.GAME_PUBLIC_URL || publicGame)
 if (
   !/^https?:$/.test(fallback.protocol) ||
@@ -79,14 +77,7 @@ const timber = await build({
 })
 const resources = new Map()
 const asset = (key, ext, data) => resources.set(key, { ext, data })
-const glb = (name) => fs.readFileSync('assets/' + name + '.glb')
-const model = (key, data) => asset(key, 'yj', gzipSync(packModel(data), { level: test ? 3 : 9 }))
-for (const name of ['ink', 'snow', 'botany', 'equipment', 'island', 'garden', 'visitors'])
-  model(name, glb(name))
-model('cast', sliceModel(glb('cast'), ['Afei', 'Tinglan']))
-model('travel', sliceModel(glb('cast'), ['TinglanTravel']))
-model('dragon', sliceModel(glb('guardians'), ['Xuanlan']))
-model('phoenix', sliceModel(glb('guardians'), ['Xiyu']))
+modelAssets((key, data) => asset(key, 'yj', data), test ? 3 : 9)
 for (const path of fs
   .readdirSync('assets/art')
   .filter((name) => name.endsWith('.webp'))

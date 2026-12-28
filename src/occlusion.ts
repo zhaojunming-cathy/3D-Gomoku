@@ -2,7 +2,7 @@ import * as T from 'three'
 import { V, smooth } from './art'
 // Fade only scenery sitting between the eye and playable intersections.
 // Keep depth writes when opaque. Distinct materials isolate matching props.
-export function occlusion(obj: T.Object3D, local: T.Vector3, radius: number) {
+export function occlusion(obj: T.Object3D, local: T.Vector3, bound: number) {
   const parts: { mat: T.Material; alpha: number; transparent: boolean; depthWrite: boolean }[] = []
   const copies = new Map<T.Material, T.Material>()
   obj.traverse((o) => {
@@ -19,7 +19,7 @@ export function occlusion(obj: T.Object3D, local: T.Vector3, radius: number) {
     point = new V()
   const center = obj.localToWorld(local.clone())
   let prev = -1
-  return (eye: T.Vector3, air?: T.Vector3[], showcase = false) => {
+  return (eye: T.Vector3, air?: T.Vector3[], showcase = false, radius = bound) => {
     let min = Infinity
     const dist = eye.distanceTo(center)
     if (showcase) min = Infinity

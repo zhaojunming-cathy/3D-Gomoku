@@ -24,8 +24,12 @@ import { Tinglan } from './tinglan'
 import { Fox } from './fox'
 import { Magic } from './effects'
 import { CameraRig } from './view'
-import { Sound } from './audio'
 import { localRival } from './local-rival'
+import type { Sound } from './audio'
+export type GameAudio = Pick<
+  Sound,
+  'cancel' | 'tone' | 'pluck' | 'land' | 'win' | 'chatter' | 'greeting' | 'unlock' | 'frozen' | 'ctx'
+> & { music: Pick<Sound['music'], 'pause'> }
 export type FriendStart = Omit<Round, 'mode'> & { mode: 'friend' }
 export type Mode = Round['mode'] | 'intro' | 'rival' | 'friend'
 export const asPoint = (i: number) => (i >= 0 ? new V(xOf(i), 0, zOf(i)) : new V())
@@ -34,7 +38,7 @@ export class Match {
   fox: Fox
   fx: Magic
   team: Spirits
-  audio: Sound
+  audio: GameAudio
   rig: CameraRig
   t = 0
   hover = -1
@@ -100,7 +104,7 @@ export class Match {
   cinema = true
   directing = false
   frozen = false
-  reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  reduced: boolean
   online = false
   master = false
   remote = false
@@ -122,7 +126,8 @@ export class Match {
   abort?: AbortController
   lastTouch = -10
   change = () => {}
-  constructor(scene: T.Scene, rig: CameraRig, audio = new Sound()) {
+  constructor(scene: T.Scene, rig: CameraRig, audio: GameAudio, reduced = false) {
+    this.reduced = reduced
     this.audio = audio
     this.fox = new Fox(scene)
     this.hero = new Tinglan(scene)
@@ -142,7 +147,7 @@ export class Match {
     return turn(this.moves)
   }
   get last() {
-    return this.moves.at(-1) ?? -1
+    return this.moves[this.moves.length - 1] ?? -1
   }
   get hint() {
     if (this.phase !== 'ready') return -1
@@ -151,7 +156,9 @@ export class Match {
     if (this.mode !== 'intro') return -1
     if (this.moves.length === demo.length) return id(2, 0)
     if (this.moves.length !== demo.length + 2) return -1
-    const i = through(this.board, this.moves.at(-2)!).find((l) => l.ids.length === 4 && l.open.length)
+    const i = through(this.board, this.moves[this.moves.length - 2]!).find(
+      (l) => l.ids.length === 4 && l.open.length,
+    )
     return i?.open[0] ?? -1
   }
   suggestion() {
@@ -490,7 +497,9 @@ export class Match {
     }
   }
   hintAfterBlock() {
-    return through(this.board, this.moves.at(-2)!).some((l) => l.ids.length === 4 && l.open.length)
+    return through(this.board, this.moves[this.moves.length - 2]!).some(
+      (l) => l.ids.length === 4 && l.open.length,
+    )
   }
   async search() {
     const fallback = () => candidates(this.board, 2, this.next)
@@ -764,7 +773,7 @@ export class Match {
       this.phase === 'ready' ? this.hover : -1,
       this.pressed,
       this.hint,
-      this.flying ? (this.moves.at(-2) ?? -1) : this.last,
+      this.flying ? (this.moves[this.moves.length - 2] ?? -1) : this.last,
       wins,
       this.endT,
       this.winner,

@@ -10,6 +10,7 @@ export class CameraRig {
   age = 1
   duration = 0
   tour = false
+  frameBothPlayers = false
   mode = 'home'
   width = 1
   height = 1
@@ -61,7 +62,9 @@ export class CameraRig {
     else if (mode === 'tour') {
       this.go(this.now.angle, 22, 24 * this.factor, new V(0, 0.45, 0), time)
       this.tour = true
-    } else this.go(-0.15, 40, 29.7 * this.factor, new V(0, 0.04, -0.64), time)
+    } else if (mode === 'home' && this.frameBothPlayers)
+      this.go(-0.11, 59, 29.7 * this.factor, new V(0, 0.04, -0.64), time)
+    else this.go(-0.15, 40, 29.7 * this.factor, new V(0, 0.04, -0.64), time)
   }
   free() {
     this.age = this.duration

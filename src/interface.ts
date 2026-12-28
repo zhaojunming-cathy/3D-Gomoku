@@ -3,7 +3,7 @@ import { localRival } from './local-rival'
 import * as T from 'three'
 import { aimingLens } from './lens'
 import { V, clamp } from './art'
-import { id, inside } from './rules.ts'
+import { boardPicker } from './pick'
 import type { Match } from './game'
 import type { Hall } from './hall'
 import { count, digits, puzzleStatus, sideName, teaching } from './journey'
@@ -17,8 +17,7 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
   const camera = by('cameraMenu'),
     talk = by('talk'),
     guide = by('guide')
-  const canvas = renderer.domElement,
-    target = new V()
+  const canvas = renderer.domElement
   const views = Array.from(camera.querySelectorAll<HTMLElement>('[data-view]'))
   canvas.tabIndex = -1
   attribute(canvas, 'aria-label', '十五路五子棋棋盘，拖动环视，点交叉点落子')
@@ -363,46 +362,12 @@ export function wire(game: Match, renderer: T.WebGLRenderer, hall: Hall) {
     if (/^[1-9]$/.test(key)) preset(views[+key - 1].dataset.view!)
   })
   const canAim = () => (game.mode === 'friend' ? friends?.canMove : game.phase === 'ready')
-  const ray = new T.Raycaster(),
-    ground = new T.Plane(new V(0, 1, 0), 0)
-  const p = new T.Vector2()
+  const pick = boardPicker(game)
+  const foxHead = new V()
   const pointers = new Map<number, T.Vector2>()
   let dragged = false,
-    start = p.clone(),
+    start = new T.Vector2(),
     buttonIndex = 0
-  const hit = new V(),
-    foxHead = new V()
-  const person = new T.Sphere(new V(), 1.18)
-  const ball = new T.Sphere(new V(), 0.405),
-    head = new T.Sphere(foxHead, 1.96)
-  function pick(x: number, y: number, flat = false) {
-    if (rig.camera.position.y < 0.03) return -1
-    p.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight)
-    ray.setFromCamera(p, rig.camera)
-    const point = ray.ray.intersectPlane(ground, hit)
-    let item = -1,
-      dist = point ? point.distanceTo(ray.ray.origin) : Infinity
-    if (point && inside(Math.round(point.x), Math.round(point.z))) {
-      item = id(Math.round(point.x), Math.round(point.z))
-    }
-    if (flat) return item
-    for (const s of game.team.list) {
-      ball.center.copy(s.point)
-      ball.center.y += 0.441
-      const pos = ray.ray.intersectSphere(ball, target)
-      if (pos && pos.distanceTo(ray.ray.origin) < dist) {
-        item = s.i
-        dist = pos.distanceTo(ray.ray.origin)
-      }
-    }
-    fox.head.getWorldPosition(foxHead)
-    const onHead = ray.ray.intersectSphere(head, target)
-    if (fox.root.visible && onHead && onHead.distanceTo(ray.ray.origin) < dist) return -2
-    game.hero.head.getWorldPosition(person.center)
-    const onPerson = ray.ray.intersectSphere(person, target)
-    if (game.hero.root.visible && onPerson && onPerson.distanceTo(ray.ray.origin) < dist) return -3
-    return item
-  }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
     if (!camera.hidden) camera.hidden = true
