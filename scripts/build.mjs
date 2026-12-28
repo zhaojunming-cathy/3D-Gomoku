@@ -36,6 +36,8 @@ const notices = ['three', 'lucide', 'fflate']
 let template = fs.readFileSync('src/index.html', 'utf8')
 if (portal) {
   template = template
+    .replace('跟随浏览器', '平台默认')
+    .replace('<html lang="zh-CN">', '<html lang="en">')
     .replace(/<title>.*?<\/title>/, '<title>' + title + '</title>')
     .replace(
       /<h1 .*?<\/h1>\s*<div class="tagline">.*?<\/div>/,

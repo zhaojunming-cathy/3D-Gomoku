@@ -22,6 +22,7 @@ export const phrases: readonly [string, string, string, string][] = [
   ['已获得 3 次自动提示','3 auto-hints unlocked','自動ヒントを3回獲得','자동 힌트 3회 획득'],
   ['语言', 'Language', '言語', '언어'],
   ['自动', 'Auto', '自動', '자동'],
+  ['平台默认', 'Platform default', 'プラットフォーム標準', '플랫폼 기본값'],
   ['跟随浏览器', 'Follow browser', 'ブラウザに合わせる', '브라우저 설정 따르기'],
   ['声音', 'Sound', 'サウンド', '소리'],
   ['设置', 'Settings', '設定', '설정'],

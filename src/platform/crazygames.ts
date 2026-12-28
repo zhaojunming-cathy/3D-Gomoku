@@ -7,7 +7,6 @@ export type SDK = {
   environment: 'disabled' | 'uninitialized' | 'local' | 'crazygames'
   data: Store
   user: {
-    systemInfo: { locale: string }
     isUserAccountAvailable: boolean
     getUser(): Promise<{ username: string } | null>
   }
@@ -117,13 +116,12 @@ function multiplayer(sdk: SDK): RoomHost {
 }
 
 export function crazyPlatform(sdk: SDK | undefined, configure?: typeof fullLaunch): Platform {
-  const fallback = { fullscreen: false, friends: false, progress: deviceStore(), locale: 'en' }
+  const fallback = { fullscreen: false, friends: false, progress: deviceStore(), channel: 'crazygames' as const }
   if (!sdk || !['local', 'crazygames'].includes(sdk.environment)) return fallback
   const game = sdk.game
   const data = guarded(() => sdk.data)
   const adapter: Platform = {
     ...fallback,
-    locale: guarded(() => sdk.user.systemInfo.locale) || 'en',
     onMute(listener) {
       guarded(() => listener(game.settings.muteAudio))
       guarded(() => game.addSettingsChangeListener((s) => listener(s.muteAudio)))

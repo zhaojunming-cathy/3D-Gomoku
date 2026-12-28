@@ -22,7 +22,7 @@ test('Basic is offline-capable and excludes rooms, ads and custom fullscreen', a
   const sdk = { environment: 'local', game: {}, data: {}, user: { systemInfo: { locale: 'ko-KR' } } }
   const basic = crazyPlatform(sdk)
   assert.equal(basic.progress, sdk.data)
-  assert.equal(basic.locale, 'ko-KR')
+  assert.equal(basic.channel, 'crazygames')
   assert.equal(basic.fullscreen, false)
   assert.equal(basic.advertise, undefined)
   assert.equal(basic.rooms, undefined)
@@ -111,4 +111,28 @@ test('Full ad requests pause once, mute only on start, release on errors and ign
   } finally {
     installPlatform(original)
   }
+})
+
+import { languagePreference } from '../src/platform/language.ts'
+test('platform defaults, isolated overrides and reset on a shared origin', () => {
+  const values = new Map([['yijing_language', 'ja']])
+  const store = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  }
+  const prefs = (channel) => languagePreference(channel, store)
+  const lang = (channel) => prefs(channel).resolve(['ko-KR']).current
+  assert.equal(lang('web'), 'ja')
+  assert.equal(lang(crazyPlatform(undefined).channel), 'en')
+  assert.equal(lang('douyin'), 'zh')
+  prefs('crazygames').choose('zh')
+  prefs('douyin').choose('en')
+  assert.equal(lang('crazygames'), 'zh')
+  assert.equal(lang('douyin'), 'en')
+  assert.equal(lang('web'), 'ja')
+  for (const key of ['web', 'douyin', 'crazygames']) prefs(key).choose('auto')
+  assert.equal(lang('crazygames'), 'en')
+  assert.equal(lang('douyin'), 'zh')
+  assert.equal(lang('web'), 'ko')
 })

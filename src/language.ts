@@ -1,17 +1,11 @@
 import { deviceStore, platform } from './platform'
-import { languageCode, preferredLanguage, translate } from './locale.ts'
+import { translate, type Language } from './locale.ts'
 import { languageMenu } from './language-menu'
 
-const setting = 'yijing_language'
-function stored() {
-  try {
-    return deviceStore()?.getItem(setting) ?? null
-  } catch {
-    return null
-  }
-}
+import { languagePreference } from './platform/language'
+
 function browserLanguages() {
-  if (platform.locale) return [platform.locale]
+  if (platform.channel && platform.channel !== 'web') return []
   try {
     if (navigator.languages?.length) return navigator.languages
   } catch {}
@@ -20,10 +14,11 @@ function browserLanguages() {
   } catch {}
   return []
 }
-let manual = languageCode(stored())
-let current = preferredLanguage(manual ?? null, browserLanguages())
+let preference: ReturnType<typeof languagePreference>
+let current: Language
 export function prepareLanguage() {
-  current = preferredLanguage(manual ?? null, browserLanguages())
+  preference = languagePreference(platform.channel ?? 'web', deviceStore())
+  current = preference.resolve(browserLanguages()).current
 }
 // Store source strings against the text and attribute nodes that are still
 // on screen. Replacing a panel releases its old labels automatically.
@@ -61,17 +56,13 @@ export function paintLabels(el: Element) {
 }
 export function installLanguages() {
   const update = languageMenu((choice) => {
-    manual = choice === 'auto' ? undefined : choice
-    try {
-      if (manual) deviceStore()?.setItem(setting, manual)
-      else deviceStore()?.removeItem(setting)
-    } catch {}
+    preference.choose(choice)
     render()
   })
   function render() {
-    const browser = preferredLanguage(null, browserLanguages())
-    current = manual ?? browser
-    update(manual ?? 'auto', browser)
+    const state = preference.resolve(browserLanguages())
+    current = state.current
+    update(state.manual ?? 'auto', state.automatic)
     document.documentElement.lang = current === 'zh' ? 'zh-CN' : current
     paintLabels(document.querySelector('title')!)
     paint(document.querySelector('meta[name=description]')!.getAttributeNode('content')!)

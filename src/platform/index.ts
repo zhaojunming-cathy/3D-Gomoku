@@ -15,7 +15,7 @@ export type Ad = 'midgame' | 'rewarded'
 export interface Platform {
   fullscreen: boolean
   friends: boolean
-  locale?: string
+  channel?: import('./language.ts').Channel
   progress?: Store
   rooms?: RoomHost
   onMute?(listener: (muted: boolean) => void): void

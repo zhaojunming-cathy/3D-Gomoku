@@ -30,7 +30,7 @@ window.CrazyGames={SDK:{
     inviteLink(p){return 'https://www.crazygames.com/game/foxfire?czy_invite=true&czy_invite_params=yjRoom%3D'+p.yjRoom},
     updateRoom(p){events.push(['room',p.roomId,p.isJoinable])},leftRoom(){events.push('leave')}
   },
-  user:{systemInfo:{locale:'en-US'},isUserAccountAvailable:true,getUser:async()=>({username:'Player'})},
+  user:{systemInfo:{locale:'ko-KR'},isUserAccountAvailable:true,getUser:async()=>({username:'Player'})},
   data:{getItem(k){return save[k]??null},setItem(k,v){save[k]=v},removeItem(k){delete save[k]}},
   ad:{requestAd(type,options){events.push('ad '+type);window.ad=options; options.adStarted()}}
 }}`
@@ -87,6 +87,14 @@ async function run(mode) {
   await frame.locator('#begin').waitFor()
   await frame.locator('#loading').waitFor({ state: 'hidden', timeout: 60000 })
   assert.equal(await frame.title(), title)
+  assert.equal(await frame.locator('html').getAttribute('lang'), 'en')
+  const auto = frame.locator('[data-lang="auto"]')
+  assert.match(await auto.textContent(), /Platform default/)
+  await click('language')
+  await frame.locator('[data-lang="zh"]').click()
+  assert.equal(await frame.locator('html').getAttribute('lang'), 'zh-CN')
+  await click('language')
+  await auto.click()
   assert.equal(await frame.locator('html').getAttribute('lang'), 'en')
   assert.equal(await frame.locator('#friends').isVisible(), full)
   assert.equal(await frame.locator('#fs').isVisible(), false)
