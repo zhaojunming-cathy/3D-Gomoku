@@ -18,7 +18,11 @@ if (
 )
   throw Error('GAME_PUBLIC_URL must be a plain HTTP(S) deployment URL')
 const target = process.argv[2] ?? '--all'
-if (!['--all', '--test', '--web', '--offline', '--crazygames', '--crazygames-full'].includes(target))
+if (
+  !['--all', '--tt', '--test', '--web', '--offline', '--crazygames', '--crazygames-full'].includes(
+    target,
+  )
+)
   throw Error('Unknown build: ' + target)
 const full = target === '--crazygames-full'
 const portal = full || target === '--crazygames'
@@ -212,5 +216,8 @@ async function edition(web) {
     web ? outputs.size + ' fingerprinted resources' : '',
   )
 }
-if (!portal && target !== '--web') await edition(false)
+if (target === '--tt') {
+  const { miniGame } = await import('./tt/build.mjs')
+  await miniGame({ resources, template, css, notices, fallback: fallback.href })
+} else if (!portal && target !== '--web') await edition(false)
 if (portal || target === '--web' || target === '--all') await edition(true)

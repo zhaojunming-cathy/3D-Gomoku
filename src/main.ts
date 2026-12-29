@@ -1,3 +1,4 @@
+import { platform } from './platform'
 import { makeStudio } from './studio'
 import { FrameBudget } from './performance'
 import { boardTexture } from './board'
@@ -34,6 +35,7 @@ export async function play(hall: Hall, timber: Promise<ImageBitmap | undefined>)
   // in the test build and avoid round-trips on a player's first frame.
   renderer.debug.checkShaderErrors = TEST_MODE
   stage.appendChild(renderer.domElement)
+  platform.attachRenderer?.(renderer, hall)
   renderer.domElement.addEventListener(
     'webglcontextlost',
     (event) => {

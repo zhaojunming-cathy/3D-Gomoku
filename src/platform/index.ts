@@ -20,6 +20,7 @@ export interface Platform {
   rooms?: RoomHost
   onMute?(listener: (muted: boolean) => void): void
   gameplay?(playing: boolean): void
+  attachRenderer?(renderer: import('three').WebGLRenderer, hall: import('../hall').Hall): void
   loading?(busy: boolean): void
   completed?(percent: number): void
   advertise?(kind: Ad, started: () => void): Promise<boolean>

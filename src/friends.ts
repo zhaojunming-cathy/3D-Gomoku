@@ -67,7 +67,15 @@ export class Friends {
     by('manualLink').onclick = () => this.setup(this.hosting, !this.manual)
     by('hostBlack').onclick = () => this.choose(1)
     by('hostWhite').onclick = () => this.choose(2)
-    by('peerAction').onclick = () => void this.submit()
+    by('peerAction').onclick = () => {
+      const connecting = this.submit()
+      if (platform.channel === 'douyin')
+        void connecting.catch(() => {
+          // A host without secure random bytes must never issue a weak invitation.
+          this.setup(this.hosting, this.manual)
+          this.status('暂时无法联机，请稍后再试。', true)
+        })
+    }
     by('peerReset').onclick = () => this.setup(this.hosting, this.manual)
     by('copySignal').onclick = () => void this.copy(this.shareText)
     by('copyCode').onclick = () => void this.copy(this.code)
@@ -215,7 +223,8 @@ export class Friends {
     by('friendSides').hidden = !host || !!resume || !supported
     by('peerReset').hidden = by('outgoing').hidden = by('shareRoom').hidden = true
     by('incoming').hidden = host || !supported
-    by('manualLink').hidden = !!platform.rooms || (!rtcSupported && !manual)
+    by('manualLink').hidden =
+      !!platform.rooms || (!rtcSupported && !manual && platform.channel !== 'douyin')
     by('roomPrivacy').hidden = !platform.rooms
     by('copySignal').hidden = output().hidden = false
     put($('#manualLink span'), manual ? '一键联机' : '手动联机')
