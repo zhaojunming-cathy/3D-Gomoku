@@ -1,5 +1,7 @@
 # 弈境的临时双人房间
 
+[公共网页联机服务 · 其他棋种接入、扩展、迁移与回退](../packages/online/README.md)
+
 [好友联机使用方法](../README.md#好友联机) · [数据库迁移](migrations/20261227191417_gomoku_rooms.sql) · [客户端](../src/room-link.ts)
 
 ## 维护与迁移

@@ -1,5 +1,7 @@
 # 弈境 · 灵棋
 
+[公共网页联机服务 · 其他棋种接入、扩展、迁移与回退](packages/online/README.md)
+
 [在线玩](https://zhaojunming-cathy.github.io/3D-Gomoku/) · [下载离线游戏](dist/弈境.html) · [五境实机预览](dist/弈境-五境棋途.mp4) · [龙凤演出](dist/弈境-实机演示.mp4) · [性能实测](性能实测.md)
 
 ![弈境主庭](dist/弈境-主庭.jpg)

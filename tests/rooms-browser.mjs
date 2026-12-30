@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { roomOrigin, publicGame } from '../src/room-config.ts'
 const live = !!process.env.PAGES_LIVE
 const hosted = live ? publicGame : 'https://example.test/3D-Gomoku/'
-const portable = pathToFileURL(process.cwd() + '/dist/弈境.html').href
+const legacy = !live && process.env.LEGACY_HTML
+const portable = pathToFileURL(legacy || process.cwd() + '/dist/弈境.html').href
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
@@ -124,7 +125,7 @@ try {
     'QR must encode only the share link',
   )
   await click(a, 'showQR')
-  await join(b, url)
+  await join(b, legacy ? portable + new URL(url).hash : url)
   await both(a, b, 'direct', 0)
   await Promise.all([aim(a), aim(b)])
   const before = [counts.get(a).length, counts.get(b).length]
