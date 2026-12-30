@@ -62,6 +62,8 @@ export function bindInput(doc, win, ui, surface, Event, on) {
     ui.invalidate()
   }
   function pointer(type, e) {
+    // Discard the entire gesture, including any release after loading.
+    if (doc.hidden || !ui.inputReady) return cancelTouches()
     for (const t of e.changedTouches || e.touches || []) {
       const x = t.clientX,
         y = t.clientY,
@@ -113,7 +115,8 @@ export function bindInput(doc, win, ui, surface, Event, on) {
   ]) {
     on('Touch' + api, (e) => pointer('pointer' + type, e))
   }
-  return () => {
+  return cancelTouches
+  function cancelTouches() {
     for (const [identifier, { target }] of active) emit(target, 'pointercancel', { identifier })
     active.clear()
     ui.press(null)

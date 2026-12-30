@@ -37,7 +37,7 @@
     "art": "node scripts/build.mjs --test && node tests/studio.mjs && node --experimental-strip-types tests/tableau.mjs",
     "catalogue": "node scripts/build.mjs --test && node scripts/catalogue.mjs && node scripts/details.mjs",
     "build:tt": "node scripts/build.mjs --tt",
-    "test:tt": "TT_TEST_BUILD=1 TT_DEBUG=1 npm run build:tt && TT_TEST_BUILD=1 node tests/tt.mjs && TT_TEST_BUILD=1 node tests/tt-sizes.mjs && TT_TEST_BUILD=1 node tests/tt-journey.mjs",
+    "test:tt": "TT_TEST_BUILD=1 TT_DEBUG=1 npm run build:tt && TT_TEST_BUILD=1 node tests/tt.mjs && TT_TEST_BUILD=1 node tests/tt-sizes.mjs && TT_TEST_BUILD=1 node tests/tt-journey.mjs && TT_TEST_BUILD=1 node tests/tt-recovery.mjs",
     "test:tt:rooms": "node scripts/build.mjs --test && TT_TEST_BUILD=1 TT_DEBUG=1 npm run build:tt && TT_TEST_BUILD=1 node tests/tt-rooms.mjs"
   },
   "dependencies": {

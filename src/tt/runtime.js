@@ -26,6 +26,7 @@ let retire = () => {}
 async function launch() {
   retire()
   let live = true,
+    interrupted = false,
     interval,
     renderer,
     ui
@@ -33,7 +34,10 @@ async function launch() {
   function on(key, listener) {
     if (!tt['on' + key]) return
     const callback = (...args) => {
-      if (live) listener(...args)
+      if (!live || interrupted) return
+      // Native events can arrive before the next frame or context-loss event.
+      if (gl.isContextLost?.()) return lost()
+      listener(...args)
     }
     tt['on' + key](callback)
     cleanups.push(() => tt['off' + key]?.(callback))
@@ -43,7 +47,9 @@ async function launch() {
     clearInterval(interval)
     for (const fn of cleanups) fn()
     ui?.dispose()
-    renderer?.dispose()
+    // Lost contexts invalidate all GPU handles. Deleting those handles
+    // against the restored WebKit context raises INVALID_OPERATION.
+    if (!interrupted) renderer?.dispose()
   }
   const info = tt.getSystemInfoSync()
   const gl = screen.getContext('webgl2', {
@@ -63,6 +69,18 @@ async function launch() {
         return
       }
     } catch {}
+    if (gl.isContextLost?.()) {
+      // Give the native canvas a chance to restore before rebuilding Three.
+      const deadline = Date.now() + 3000
+      const waitForRestore = () => {
+        if (!live) return
+        if (!gl.isContextLost()) return restart()
+        if (Date.now() < deadline) return setTimeout(waitForRestore, 100)
+        promptRecovery()
+      }
+      waitForRestore()
+      return
+    }
     restart()
   }
   // A Douyin canvas already fills the game window. Leave the web command
@@ -100,7 +118,15 @@ async function launch() {
     navigator: nav,
     performance: perf,
     location,
-    localStorage: storage,
+    localStorage: {
+      getItem: storage.getItem,
+      setItem: (key, value) => {
+        if (live && !interrupted) storage.setItem(key, value)
+      },
+      removeItem: (key) => {
+        if (live && !interrupted) storage.removeItem(key)
+      },
+    },
     AudioContext: audioContext,
     setTimeout: (...args) => setTimeout(...args),
     clearTimeout: (id) => clearTimeout(id),
@@ -108,7 +134,7 @@ async function launch() {
     clearInterval: (id) => clearInterval(id),
     requestAnimationFrame: (fn) =>
       requestAnimationFrame(() => {
-        if (live) fn(now())
+        if (live && !interrupted) fn(now())
       }),
     cancelAnimationFrame: (id) => cancelAnimationFrame(id),
     addEventListener: bus.addEventListener.bind(bus),
@@ -143,7 +169,9 @@ async function launch() {
     renderer = value
     output.attach(value)
   }
-  cleanups.push(() => output.dispose())
+  cleanups.push(() => {
+    if (!interrupted) output.dispose()
+  })
   const by = (id) => doc.getElementById(id)
   for (const dialog of doc.querySelectorAll('dialog')) {
     dialog.open = false
@@ -236,6 +264,14 @@ async function launch() {
       right: Math.max(12, win.innerWidth - win.safe.right) + 'px',
     }),
   }
+  // On cold launch the host can report the capsule only after the first frame.
+  function refreshCapsule() {
+    const rect = tt.getMenuButtonBoundingClientRect?.()
+    if (!rect?.bottom || (rect.bottom === win.capsule?.bottom && rect.left === win.capsule?.left)) return
+    win.capsule = rect
+    ui.resize()
+  }
+  win.requestAnimationFrame(refreshCapsule)
   const cancelTouches = bindInput(doc, win, ui, surface, Event, on)
   const hidden = () => {
     cancelTouches()
@@ -247,6 +283,7 @@ async function launch() {
   on('MemoryWarning', () => ui.trim(0))
   cleanups.push(hidden)
   on('Show', (opts) => {
+    refreshCapsule()
     if (doc.hidden) {
       doc.hidden = false
       doc.dispatchEvent(new Event('visibilitychange'))
@@ -266,8 +303,33 @@ async function launch() {
   }
   on('WindowResize', resize)
   on('DeviceOrientationChange', resize)
+  // Three listens on the DOM proxy, but the host owns the actual GL canvas.
+  // The recovery prompt must still work when the compositor itself is lost.
+  function lost(event) {
+    event?.preventDefault?.()
+    if (!live || interrupted) return
+    interrupted = true
+    hidden()
+    surface.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+    promptRecovery()
+  }
+  function promptRecovery() {
+    const message = by('retry').hidden ? '' : by('step').textContent
+    tt.showModal({
+      title: '弈境 · 灵棋',
+      content: message || '画面中断，请重新进入以恢复棋局。',
+      confirmText: by('retry').textContent || '重新进入',
+      showCancel: false,
+      success: ({ confirm }) => {
+        if (live && confirm) location.reload()
+      },
+    })
+  }
+  screen.addEventListener?.('webglcontextlost', lost)
+  cleanups.push(() => screen.removeEventListener?.('webglcontextlost', lost))
   const pump = () => {
-    if (!live) return
+    if (!live || interrupted) return
+    if (gl.isContextLost?.()) return lost()
     if (!doc.hidden) output.present(ui.canvas, ui.draw(now()))
     requestAnimationFrame(pump)
   }

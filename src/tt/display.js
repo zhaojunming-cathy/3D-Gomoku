@@ -46,6 +46,8 @@ export function display(doc, win, layout, screen, restart) {
     menu = by('menu'),
     languages = by('languageMenu')
   let failed = false
+  const failedImages = new Set()
+  let presentedPanel
   const art = {},
     hits = [],
     boxes = new Map()
@@ -98,6 +100,7 @@ export function display(doc, win, layout, screen, restart) {
         invalidate()
       })
       .catch((e) => {
+        failedImages.add(key)
         console.error('UI image', key, e.message || String(e))
         if (failed) return
         failed = true
@@ -105,8 +108,16 @@ export function display(doc, win, layout, screen, restart) {
           title: '弈境 · 灵棋',
           content: '连接中断，请重试',
           confirmText: '重试',
+          showCancel: menu.open,
           success: ({ confirm }) => {
-            if (confirm) restart()
+            if (confirm) return restart()
+            // Drop only failed entries. Other images may still be decoding.
+            for (const name of failedImages) delete art[name]
+            failedImages.clear()
+            failed = false
+            if (menu.open) by('cancel').click()
+            captured = false
+            invalidate()
           },
         })
       })
@@ -817,6 +828,7 @@ export function display(doc, win, layout, screen, restart) {
     // Keep the last complete composition during an asynchronous texture
     // change. The image onload callback schedules the next draw.
     if (pendingArt) return false
+    presentedPanel = menu.open ? menu.dataset.panel : null
     trim(5)
     return true
   }
@@ -923,6 +935,14 @@ export function display(doc, win, layout, screen, restart) {
     openPicker,
     scrollBy,
     trim,
+    get inputReady() {
+      return (
+        !pendingArt &&
+        !failed &&
+        layout.lang === doc.documentElement.lang &&
+        presentedPanel === (menu.open ? menu.dataset.panel : null)
+      )
+    },
     get language() {
       return layout.lang
     },
