@@ -8,6 +8,7 @@ import { publicGame } from '../src/room-config.ts'
 import { packModel } from '../src/modelBytes.ts'
 import { pieces } from '../src/score-data.ts'
 import { sliceModel } from './modelSlices.mjs'
+import { pwaIcons } from './pwa-icons.mjs'
 const fallback = new URL(process.env.GAME_PUBLIC_URL || publicGame)
 if (
   !/^https?:$/.test(fallback.protocol) ||
@@ -184,7 +185,19 @@ async function edition(web) {
         )
         .join('')
     : ''
-  const out = template
+  const pwa = web && !portal
+  const pwaHead = pwa
+    ? `<link rel="icon" type="image/png" sizes="32x32" href="./pwa/favicon-32.png">
+    <link rel="manifest" href="./pwa/manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="./pwa/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="灵棋五子棋">
+    <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {})
+    }, { once: true })</script>`
+    : ''
+  const page = pwa ? template.replace(/<link\s+rel="icon"\s+href="data:[^"]+"\s*\/>\s*/, '') : template
+  const out = page
+    .replace(/^[ \t]*<!--PWA-->\n/m, pwa ? '    ' + pwaHead + '\n' : '')
     .replace('/*CSS*/', () => css)
     .replaceAll('TITLE_WEBP', () => url('title'))
     .replaceAll('MOBILE_WEBP', () => url('mobile'))
@@ -209,6 +222,22 @@ async function edition(web) {
   }
   const dest = web ? 'dist/web/index.html' : test ? 'dist/test.html' : 'dist/弈境.html'
   fs.writeFileSync(dest, out)
+  if (pwa) {
+    const pwaFiles = await pwaIcons()
+    pwaFiles.push(['pwa/manifest.webmanifest', fs.readFileSync('src/pwa/manifest.webmanifest')])
+    fs.mkdirSync('dist/web/pwa', { recursive: true })
+    for (const [name, data] of pwaFiles) fs.writeFileSync('dist/web/' + name, data)
+    const paths = [...outputs.keys(), ...pwaFiles.map(([name]) => name)]
+    const workerSource = fs.readFileSync('src/pwa/sw.js', 'utf8')
+    const version = hash(
+      workerSource + out + paths.join('\n') + pwaFiles.map(([, data]) => hash(data)).join(''),
+    )
+    const worker = workerSource
+      .replace('BUILD_VERSION', JSON.stringify(version))
+      .replace('OFFLINE_FILES', JSON.stringify(paths.filter((path) => !path.endsWith('.mp3'))))
+      .replace('MUSIC_FILES', JSON.stringify(paths.filter((path) => path.endsWith('.mp3'))))
+    fs.writeFileSync('dist/web/sw.js', worker)
+  }
   console.log(
     dest,
     Math.round(Buffer.byteLength(out) / 1024),

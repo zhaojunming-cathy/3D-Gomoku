@@ -32,7 +32,11 @@ try {
   const localFile = pathToFileURL(process.cwd() + '/dist/弈境.html').href
   let turns = 0
   for (const url of [localFile, hosted, address]) {
-    const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1152, height: 720 } })
+    const page = await browser.newPage({
+      locale: 'zh-CN',
+      viewport: { width: 1152, height: 720 },
+      serviceWorkers: 'block',
+    })
     page.setDefaultTimeout(12000)
     const requests = []
     page.on('request', (r) => {
@@ -59,6 +63,9 @@ try {
         return route.fulfill({ path: 'dist/web/index.html', contentType: 'text/html; charset=utf-8' })
       if (/^res\/[a-z0-9]+-(?:[a-f0-9]{12}|[A-Z0-9]{8})\.(js|webp|yj|mp3)$/.test(path))
         return route.fulfill({ path: 'dist/web/' + path })
+      if (path === 'pwa/manifest.webmanifest')
+        return route.fulfill({ path: 'dist/web/' + path, contentType: 'application/manifest+json' })
+      if (/^pwa\/[a-z0-9-]+\.png$/.test(path)) return route.fulfill({ path: 'dist/web/' + path })
       errors.push('Unexpected static request: ' + path)
       await route.abort()
     })

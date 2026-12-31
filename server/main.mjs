@@ -20,6 +20,8 @@ const mime = {
   webp: 'image/webp',
   yj: 'application/octet-stream',
   mp3: 'audio/mpeg',
+  png: 'image/png',
+  webmanifest: 'application/manifest+json',
 }
 const scripts = new Map()
 const port = Number(process.env.YIJING_PORT) || 47319
@@ -35,7 +37,7 @@ const server = http.createServer(async (req, res) => {
     'Content-Security-Policy',
     "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data:; img-src 'self' data:; connect-src 'self' " +
       roomOrigin +
-      "; worker-src blob:; frame-ancestors 'none'",
+      "; manifest-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'",
   )
   const send = (code, data) => {
     res.writeHead(code, { 'Content-Type': 'application/json' })
@@ -43,13 +45,24 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.headers.host !== host) return send(403, {})
   const compressed = /\bgzip\b/.test(req.headers['accept-encoding'] || '')
-  if (req.method === 'GET' && ['/', '/index.html'].includes(req.url)) {
+  if (req.method === 'GET' && /^\/(?:index\.html)?(?:\?.*)?$/.test(req.url)) {
     const html = readFileSync(gameFile, 'utf8')
       .replace('<!--LOCAL_RIVAL-->', key ? rival : '')
       .replace('<!--LOCAL_TOGGLE-->', key ? toggle : '')
     if (compressed) res.setHeader('Content-Encoding', 'gzip')
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Vary: 'Accept-Encoding' })
     res.end(compressed ? gzipSync(html, { level: 4 }) : html)
+    return
+  }
+  const pwa =
+    /^\/(?:sw\.js|pwa\/(?:manifest\.webmanifest|(?:favicon-32|apple-touch-icon|icon-192|icon-512|icon-maskable-512)\.png))$/.exec(
+      req.url,
+    )
+  if (req.method === 'GET' && pwa) {
+    const path = new URL(req.url.slice(1), webRoot)
+    if (!existsSync(path)) return send(404, {})
+    res.writeHead(200, { 'Content-Type': mime[req.url.split('.').at(-1)] })
+    res.end(readFileSync(path))
     return
   }
   const file = /^\/res\/([a-z0-9]+-(?:[a-f0-9]{12}|[A-Z0-9]{8}))\.(webp|mp3|js|yj)$/.exec(req.url)
